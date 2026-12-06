@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Игры</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 20%, #1b2735 0%, #090a0f 100%);
+      color: #e8e8e8;
+      padding: 2rem;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      margin-bottom: 3rem;
+      background: linear-gradient(90deg, #4fc3f7, #ffb74d, #f06292);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-align: center;
+    }
+
+    .menu {
+      display: flex;
+      gap: 2rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 1000px;
+    }
+
+    .card {
+      flex: 1 1 240px;
+      max-width: 280px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      padding: 2.5rem 1.5rem;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-6px);
+      background: rgba(255, 255, 255, 0.09);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .card .icon {
+      font-size: 3.5rem;
+      line-height: 1;
+    }
+
+    .card .title {
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+
+    .card .desc {
+      font-size: 0.9rem;
+      opacity: 0.65;
+      text-align: center;
+    }
+
+    .card.racer:hover { box-shadow: 0 12px 32px rgba(79, 195, 247, 0.25); }
+    .card.jets:hover { box-shadow: 0 12px 32px rgba(255, 183, 77, 0.25); }
+    .card.dinner:hover { box-shadow: 0 12px 32px rgba(240, 98, 146, 0.25); }
+
+    footer {
+      margin-top: 3rem;
+      font-size: 0.8rem;
+      opacity: 0.4;
+    }
+  </style>
+</head>
+<body>
+  <h1>Игры</h1>
+  <nav class="menu">
+    <a class="card racer" href="../racer/">
+      <span class="icon">🏎️</span>
+      <span class="title">Racer</span>
+      <span class="desc">Гонки</span>
+    </a>
+    <a class="card jets" href="../jets/">
+      <span class="icon">✈️</span>
+      <span class="title">Jets</span>
+      <span class="desc">Реактивные самолёты</span>
+    </a>
+    <a class="card dinner" href="../dinner/">
+      <span class="icon">🍽️</span>
+      <span class="title">Dinner</span>
+      <span class="desc">Ужин</span>
+    </a>
+  </nav>
+  <footer>inal2i.github.io</footer>
+</body>
+</html>
