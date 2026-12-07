@@ -43,7 +43,7 @@
   <div class="box" id="hudTime">0.0 с</div>
 </div>
 <div id="countdown" class="hidden"></div>
-<div id="hint">Управление: стрелки, WASD или пробел — газ</div>
+<div id="hint">Газ автоматический · стрелки или WASD — руль · пробел или ↓ — тормоз</div>
 <div id="controls" class="hidden">
   <div class="group">
     <button id="btnLeft">&#9664;</button>
@@ -51,7 +51,6 @@
   </div>
   <div class="group">
     <button id="btnBrake">&#9660;</button>
-    <button id="btnGas">&#9650;</button>
   </div>
 </div>
 
@@ -73,7 +72,7 @@
 </div>
 
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+{ "imports": { "three": "../shared/three.module.js" } }
 </script>
 
 <script type="module">
@@ -419,7 +418,7 @@ function syncMeshes() {
   for (const ai of ais) ai.group.rotation.y = ai.heading || 0;
 }
 
-const input = { gas: false, brake: false, left: false, right: false };
+const input = { brake: false, left: false, right: false };
 
 let actx = null;
 let master = null;
@@ -584,8 +583,7 @@ muteBtn.addEventListener('click', () => {
   try { localStorage.setItem('racerSound', sfxMuted ? '0' : '1'); } catch (e) {}
 });
 const keyMap = {
-  ArrowUp: 'gas', KeyW: 'gas', Space: 'gas',
-  ArrowDown: 'brake', KeyS: 'brake',
+  ArrowDown: 'brake', KeyS: 'brake', Space: 'brake',
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right'
 };
@@ -600,7 +598,6 @@ function bindHold(id, key) {
   el.addEventListener('pointercancel', () => set(false));
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
-bindHold('btnGas', 'gas');
 bindHold('btnBrake', 'brake');
 bindHold('btnLeft', 'left');
 bindHold('btnRight', 'right');
@@ -671,13 +668,13 @@ function updatePlayer(dt) {
     return;
   }
 
-  if (input.gas) player.speed += 22 * dt;
   if (input.brake) player.speed -= 30 * dt;
+  else player.speed += 22 * dt;
   player.speed -= player.speed * (onTrack ? 0.6 : 2.2) * dt;
   player.speed = Math.max(-8, Math.min(maxSpeed, player.speed));
 
   let steerDir = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-  if (steerDir === 0 && onTrack && input.gas && Math.abs(player.speed) > 2) {
+  if (steerDir === 0 && onTrack && Math.abs(player.speed) > 2) {
     const la = samples[(near.idx + Math.round(player.speed * 0.5 / (L / N))) % N];
     const lane = THREE.MathUtils.clamp(near.lat, -4, 4);
     const tx = la.x + la.nx * lane;
@@ -857,7 +854,7 @@ function animate() {
 
   if (actx && engineGain) {
     const running = state === 'race' || state === 'count';
-    engineGain.gain.setTargetAtTime(running ? (input.gas ? 0.045 : 0.018) : 0, actx.currentTime, 0.1);
+    engineGain.gain.setTargetAtTime(running ? 0.045 : 0, actx.currentTime, 0.1);
     engineOsc.frequency.setTargetAtTime(50 + Math.abs(player.speed) * 9, actx.currentTime, 0.05);
   }
   crashCooldown -= dt;
