@@ -14,9 +14,8 @@
     .overlay button { font-size: clamp(22px, 4vw, 32px); padding: 16px 48px; border: none; border-radius: 40px; background: #ff9800; color: #fff; cursor: pointer; box-shadow: 0 6px 0 #e65100; }
     .overlay button:active { transform: translateY(4px); box-shadow: 0 2px 0 #e65100; }
     .hidden { display: none !important; }
-    #end { background: rgba(20, 40, 80, 0.35); }
     #countdown { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(80px, 20vw, 200px); color: #fff; text-shadow: 0 6px 0 rgba(0,0,0,0.35); pointer-events: none; z-index: 15; }
-    #hud { position: fixed; top: 10px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 16px; color: #fff; font-size: clamp(16px, 3vw, 26px); text-shadow: 0 2px 3px rgba(0,0,0,0.5); z-index: 10; pointer-events: none; }
+    #hud { position: fixed; top: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 14px; padding: 0 16px; color: #fff; font-size: clamp(16px, 3vw, 26px); text-shadow: 0 2px 3px rgba(0,0,0,0.5); z-index: 10; pointer-events: none; }
     #hud .box { background: rgba(0,0,0,0.35); border-radius: 14px; padding: 8px 14px; }
     #hint { position: fixed; bottom: 12px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,0.85); font-size: 15px; text-shadow: 0 1px 2px rgba(0,0,0,0.5); z-index: 10; pointer-events: none; }
     #controls { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; padding: 0 24px 28px; z-index: 12; }
@@ -37,10 +36,8 @@
 <body>
 
 <div id="hud" class="hidden">
-  <div class="box" id="hudLap">Круг 1/3</div>
-  <div class="box" id="hudPos">Место 1</div>
   <div class="box" id="hudStars">⭐ 0</div>
-  <div class="box" id="hudTime">0.0 с</div>
+  <div class="box" id="hudDowns">💥 0</div>
 </div>
 <div id="countdown" class="hidden"></div>
 <div id="hint">Управление: стрелки ← → или A / D · огонь — пробел</div>
@@ -52,20 +49,13 @@
 
 <div id="menu" class="overlay">
   <h1>✈️ Весёлые самолётики ✈️</h1>
-  <p>Лети вперёд, собирай звёздочки и сбивай самолёты пулей! Всего 3 круга<span class="desktop-only"> · огонь — пробел</span></p>
+  <p>Летай свободно, собирай звёздочки и сбивай самолёты пулей!<span class="desktop-only"> · огонь — пробел</span></p>
   <button id="btnStart">Полетели!</button>
 </div>
 
 <button id="btnMusic" title="Музыка">🎵</button>
 <button id="btnMute" title="Звуки">🔊</button>
 <a id="btnOther" href="../" title="Список игр" target="_top">🎮</a>
-
-<div id="end" class="overlay hidden">
-  <div id="endTrophy" style="font-size: clamp(70px, 14vw, 120px)">🏆</div>
-  <h1 id="endTitle">Финиш!</h1>
-  <p id="endInfo"></p>
-  <button id="btnRestart">Играть ещё</button>
-</div>
 
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -75,9 +65,9 @@
 import * as THREE from 'three';
 
 const HALF_W = 8;
-const LAPS = 3;
 const TAU = Math.PI * 2;
 const FLY_Y = 6;
+const FENCE_R = 230;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
@@ -110,6 +100,26 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
+
+const postGeo = new THREE.CylinderGeometry(0.28, 0.34, 13, 6);
+const postMat = new THREE.MeshLambertMaterial({ color: 0x7a5230 });
+const postCount = 96;
+const fencePosts = new THREE.InstancedMesh(postGeo, postMat, postCount);
+const postM4 = new THREE.Matrix4();
+for (let i = 0; i < postCount; i++) {
+  const a = i / postCount * TAU;
+  postM4.makeTranslation(Math.cos(a) * FENCE_R, 6.5, Math.sin(a) * FENCE_R);
+  fencePosts.setMatrixAt(i, postM4);
+}
+fencePosts.castShadow = true;
+scene.add(fencePosts);
+const railMat = new THREE.MeshLambertMaterial({ color: 0x8d6e63 });
+for (const railY of [4.5, 9, 12.6]) {
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(FENCE_R, 0.16, 6, 180), railMat);
+  rail.rotation.x = Math.PI / 2;
+  rail.position.y = railY;
+  scene.add(rail);
+}
 
 const controlPoints = [
   [10, 95], [45, 100], [78, 86], [98, 58], [86, 32], [100, 8],
@@ -198,63 +208,8 @@ ribbon(-HALF_W, -HALF_W + 0.35, 0.03, 0xffffff);
 ribbon(HALF_W - 0.35, HALF_W, 0.03, 0xffffff);
 ribbon(-1.1, 1.1, 0.03, 0xffffff);
 
-function checkerTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#222222';
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2 === 0) g.fillRect(x * 16, y * 16, 16, 16);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(8, 1.25);
-  t.magFilter = THREE.NearestFilter;
-  return t;
-}
-
-function bannerTexture() {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#1a3a6b';
-  g.fillRect(0, 0, 1024, 128);
-  g.fillStyle = '#ffffff';
-  g.font = 'bold 84px Arial';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('СТАРТ · ФИНИШ', 512, 70);
-  return new THREE.CanvasTexture(c);
-}
-
 const start = posAt(0);
 const startH = Math.atan2(start.tx, start.tz);
-
-const finishLine = new THREE.Mesh(
-  new THREE.PlaneGeometry(HALF_W * 2, 2.5),
-  new THREE.MeshBasicMaterial({ map: checkerTexture() })
-);
-finishLine.rotation.order = 'YXZ';
-finishLine.rotation.y = startH;
-finishLine.rotation.x = -Math.PI / 2;
-finishLine.position.set(start.x, 0.04, start.z);
-scene.add(finishLine);
-
-const poleMat = new THREE.MeshLambertMaterial({ color: 0xeeeeee });
-for (const side of [-1, 1]) {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 14, 10), poleMat);
-  pole.position.set(start.x + start.nx * side * (HALF_W + 3), 7, start.z + start.nz * side * (HALF_W + 3));
-  pole.castShadow = true;
-  scene.add(pole);
-}
-const banner = new THREE.Mesh(
-  new THREE.PlaneGeometry((HALF_W + 3) * 2, 2.25),
-  new THREE.MeshLambertMaterial({ map: bannerTexture(), side: THREE.DoubleSide })
-);
-banner.position.set(start.x, 12.5, start.z);
-banner.rotation.y = startH + Math.PI;
-scene.add(banner);
 
 const ringColors = [0xe53935, 0xff9800, 0xfdd835, 0x43a047, 0x1e88e5, 0x8e24aa];
 for (let i = 0; i < 22; i++) {
@@ -379,28 +334,6 @@ for (let i = 0; i < 44; i++) {
   stars.push(star);
   scene.add(star);
 }
-
-function makeTrophy() {
-  const t = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.35, 20), goldMat);
-  base.position.y = 0.17;
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.9, 12), goldMat);
-  stem.position.y = 0.8;
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.42, 1.0, 20), goldMat);
-  cup.position.y = 1.7;
-  t.add(base, stem, cup);
-  for (const side of [-1, 1]) {
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 8, 16, Math.PI), goldMat);
-    handle.position.set(side * 0.92, 1.95, 0);
-    handle.rotation.z = side * -Math.PI / 2;
-    t.add(handle);
-  }
-  t.traverse(o => { o.castShadow = true; });
-  t.visible = false;
-  scene.add(t);
-  return t;
-}
-const trophy = makeTrophy();
 
 const bulletGeo = new THREE.BoxGeometry(0.12, 0.12, 1.1);
 const bulletMat = new THREE.MeshBasicMaterial({ color: 0xfff176 });
@@ -545,6 +478,8 @@ function downPlane(ai) {
   ai.state = 'down';
   ai.fallY = ai.group.position.y;
   ai.smokeT = 0;
+  player.downs++;
+  hudDowns.textContent = `💥 ${player.downs}`;
   sfxHit();
 }
 
@@ -592,49 +527,46 @@ function makePlane(color) {
 }
 
 const planeColors = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa, 0xfb8c00, 0x00acc1];
-const startSlots = [
-  { s: -4, lane: 3 },
-  { s: -4, lane: -3 },
-  { s: -12, lane: 4.5 },
-  { s: -12, lane: -4.5 },
-  { s: -20, lane: 2 },
-  { s: -20, lane: -2 },
-  { s: -28, lane: 0 }
-];
 
-const player = { ...makePlane(planeColors[0]), speed: 21, s: 0, lane: 0, vLane: 0, heading: 0, x: 0, z: 0, progress: 0, prevU: 0 };
+const player = { ...makePlane(planeColors[0]), speed: 21, heading: startH, x: start.x, z: start.z, bank: 0, downs: 0 };
 const ais = [];
 for (let i = 0; i < 6; i++) {
-  ais.push({ ...makePlane(planeColors[i + 1]), baseSpeed: 14 + i * 1.2, phase: Math.random() * TAU, laneBase: startSlots[i + 1].lane, lane: startSlots[i + 1].lane, s: startSlots[i + 1].s, progress: 0, curSpeed: 0, vLane: 0, state: 'flying', fallY: FLY_Y, smokeT: 0, respawnT: 0 });
+  ais.push({ ...makePlane(planeColors[i + 1]), baseSpeed: 14 + i * 1.2, phase: Math.random() * TAU, x: 0, z: 0, heading: 0, turn: 0, wanderT: 0, curSpeed: 0, state: 'flying', fallY: FLY_Y, smokeT: 0, respawnT: 0 });
 }
 
-function placeOnSlot(plane, slot) {
-  const p = posAt(slot.s);
-  plane.x = p.x + p.nx * slot.lane;
-  plane.z = p.z + p.nz * slot.lane;
-  plane.heading = Math.atan2(p.tx, p.tz);
+function respawnAI(ai) {
+  let x = 0, z = 0;
+  for (let tries = 0; tries < 20; tries++) {
+    const a = Math.random() * TAU;
+    const r = 50 + Math.random() * (FENCE_R - 80);
+    x = Math.cos(a) * r;
+    z = Math.sin(a) * r;
+    if (Math.hypot(x - player.x, z - player.z) > 45) break;
+  }
+  ai.x = x;
+  ai.z = z;
+  ai.heading = Math.random() * TAU;
+  ai.turn = 0;
+  ai.wanderT = 0;
+  ai.curSpeed = 8;
+  ai.fallY = FLY_Y;
+  ai.group.visible = true;
+  ai.group.rotation.set(0, ai.heading, 0);
+  ai.group.position.set(ai.x, FLY_Y, ai.z);
 }
 
 function resetPlanes() {
-  placeOnSlot(player, startSlots[0]);
-  player.s = startSlots[0].s;
-  player.lane = startSlots[0].lane;
-  player.vLane = 0;
-  player.progress = 0;
-  player.prevU = ((player.s % L) + L) % L / L;
-  for (let i = 0; i < 6; i++) {
-    const ai = ais[i];
-    placeOnSlot(ai, startSlots[i + 1]);
-    ai.group.position.set(ai.x, FLY_Y, ai.z);
-    ai.group.rotation.y = ai.heading;
-    ai.group.rotation.z = 0;
-    ai.group.rotation.x = 0;
-    ai.group.visible = true;
+  player.x = start.x;
+  player.z = start.z;
+  player.heading = startH;
+  player.bank = 0;
+  player.downs = 0;
+  player.group.position.set(player.x, FLY_Y, player.z);
+  player.group.rotation.set(0, player.heading, 0);
+  for (const ai of ais) {
     ai.state = 'flying';
-    ai.fallY = FLY_Y;
-    ai.progress = 0;
-    ai.curSpeed = 0;
-    ai.vLane = 0;
+    ai.group.visible = true;
+    respawnAI(ai);
   }
   syncMeshes();
 }
@@ -804,12 +736,6 @@ function sfxBump() {
   osc.stop(t + 0.3);
 }
 
-function sfxFinish() {
-  [392, 523, 659, 784].forEach((f, i) => beep(f, i * 0.12, 0.14, 0.13, 'triangle'));
-  beep(1047, 0.48, 0.6, 0.14, 'triangle');
-  beep(1319, 0.48, 0.5, 0.07, 'sine');
-}
-
 function sfxShot() {
   if (!actx) return;
   const t = actx.currentTime;
@@ -895,21 +821,13 @@ bindHold('btnLeft', 'left');
 bindHold('btnRight', 'right');
 bindHold('btnFire', 'fire');
 
-const hudLap = document.getElementById('hudLap');
-const hudPos = document.getElementById('hudPos');
 const hudStars = document.getElementById('hudStars');
-const hudTime = document.getElementById('hudTime');
+const hudDowns = document.getElementById('hudDowns');
 const countdownEl = document.getElementById('countdown');
 const menuEl = document.getElementById('menu');
-const endEl = document.getElementById('end');
-const endTitle = document.getElementById('endTitle');
-const endInfo = document.getElementById('endInfo');
 
 let state = 'menu';
 let raceTime = 0;
-let lap = 1;
-let lapStart = 0;
-let bestLap = 0;
 let countT = 0;
 let countShown = null;
 let goPlayed = false;
@@ -918,11 +836,9 @@ let starsCollected = 0;
 function startGame() {
   resetPlanes();
   raceTime = 0;
-  lap = 1;
-  lapStart = 0;
-  bestLap = 0;
   starsCollected = 0;
   hudStars.textContent = '⭐ 0';
+  hudDowns.textContent = '💥 0';
   for (const b of bullets) { b.userData.active = false; b.visible = false; }
   for (const ex of explosions) scene.remove(ex.group);
   explosions.length = 0;
@@ -932,23 +848,20 @@ function startGame() {
     star.userData.collected = false;
     star.visible = true;
   }
-  trophy.visible = false;
   state = 'count';
   countT = 3.5;
   countShown = null;
   goPlayed = false;
   menuEl.classList.add('hidden');
-  endEl.classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   document.getElementById('controls').classList.remove('hidden');
   countdownEl.classList.remove('hidden');
 }
 
 document.getElementById('btnStart').addEventListener('click', () => { initAudio(); startGame(); });
-document.getElementById('btnRestart').addEventListener('click', () => { initAudio(); startGame(); });
 
 addEventListener('keydown', e => {
-  if (e.code === 'Space' && (state === 'menu' || state === 'end')) {
+  if (e.code === 'Space' && state === 'menu') {
     e.preventDefault();
     initAudio();
     startGame();
@@ -960,35 +873,30 @@ function wrapDelta(d) {
 }
 
 function updatePlayer(dt) {
-  player.s += player.speed * dt;
-  const p = posAt(player.s);
+  const turnDir = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+  player.heading += turnDir * 1.9 * dt;
+  player.x += Math.sin(player.heading) * player.speed * dt;
+  player.z += Math.cos(player.heading) * player.speed * dt;
 
-  const dir = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-  player.vLane += dir * 34 * dt;
-  player.vLane -= player.vLane * 3.2 * dt;
-  player.vLane = THREE.MathUtils.clamp(player.vLane, -11, 11);
-  const maxLane = HALF_W - 1.2;
-  player.lane += player.vLane * dt;
-  if (player.lane > maxLane) { player.lane = maxLane; player.vLane = 0; }
-  if (player.lane < -maxLane) { player.lane = -maxLane; player.vLane = 0; }
-
-  player.x = p.x + p.nx * player.lane;
-  player.z = p.z + p.nz * player.lane;
-  player.heading = Math.atan2(p.tx, p.tz);
-
-  const u = ((player.s % L) + L) % L / L;
-  player.progress += wrapDelta((u - player.prevU) * TAU);
-  player.prevU = u;
+  const maxR = FENCE_R - 2;
+  let d = Math.hypot(player.x, player.z);
+  if (d > maxR) {
+    player.x *= maxR / d;
+    player.z *= maxR / d;
+    d = maxR;
+  }
 
   for (const ai of ais) {
     if (ai.state !== 'flying') continue;
-    const dx = player.x - ai.group.position.x;
-    const dz = player.z - ai.group.position.z;
-    const d = Math.hypot(dx, dz);
-    if (d < 2.6 && d > 0.001) {
-      const push = (2.6 - d) / d;
-      player.lane += (dx * p.nx + dz * p.nz) * push;
-      player.lane = THREE.MathUtils.clamp(player.lane, -maxLane, maxLane);
+    const dx = player.x - ai.x;
+    const dz = player.z - ai.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 2.6 && dist > 0.001) {
+      const push = (2.6 - dist) / dist;
+      player.x += dx * push;
+      player.z += dz * push;
+      const d2 = Math.hypot(player.x, player.z);
+      if (d2 > maxR) { player.x *= maxR / d2; player.z *= maxR / d2; }
       if (bumpCooldown <= 0) {
         sfxBump();
         bumpCooldown = 0.3;
@@ -996,28 +904,23 @@ function updatePlayer(dt) {
     }
   }
 
+  player.bank += (-turnDir * 0.5 - player.bank) * Math.min(1, 6 * dt);
   player.group.position.set(player.x, FLY_Y + Math.sin(raceTime * 2.2) * 0.15, player.z);
-  player.group.rotation.y = player.heading + THREE.MathUtils.clamp(player.vLane * 0.035, -0.4, 0.4);
-  player.group.rotation.z = THREE.MathUtils.clamp(-player.vLane * 0.05, -0.55, 0.55);
+  player.group.rotation.y = player.heading;
+  player.group.rotation.z = player.bank;
 }
 
 function updateAIs(dt) {
   for (const ai of ais) {
     if (ai.state === 'dead') {
       ai.respawnT -= dt;
-      if (ai.respawnT <= 0) {
-        ai.state = 'flying';
-        ai.curSpeed = 8;
-        ai.fallY = FLY_Y;
-        ai.group.visible = true;
-        ai.group.rotation.z = 0;
-        ai.group.rotation.x = 0;
-      } else continue;
+      if (ai.respawnT <= 0) respawnAI(ai);
+      continue;
     }
     if (ai.state === 'down') {
       ai.curSpeed = Math.max(4, ai.curSpeed - 6 * dt);
-      ai.s += ai.curSpeed * dt;
-      const p = posAt(ai.s);
+      ai.x += Math.sin(ai.heading) * ai.curSpeed * dt;
+      ai.z += Math.cos(ai.heading) * ai.curSpeed * dt;
       ai.fallY -= 10 * dt;
       ai.smokeT -= dt;
       if (ai.smokeT <= 0) {
@@ -1025,28 +928,39 @@ function updateAIs(dt) {
         ai.smokeT = 0.07;
       }
       if (ai.fallY <= 0.6) {
-        explode(ai.group.position.x, 0.8, ai.group.position.z);
+        explode(ai.x, 0.8, ai.z);
         ai.group.visible = false;
         ai.state = 'dead';
-        ai.respawnT = 4;
+        ai.respawnT = 10;
         continue;
       }
-      ai.group.position.set(p.x + p.nx * ai.lane, ai.fallY, p.z + p.nz * ai.lane);
+      ai.group.position.set(ai.x, ai.fallY, ai.z);
       ai.group.rotation.z += 6 * dt;
       ai.group.rotation.x += 1.2 * dt;
       continue;
     }
-    const desired = ai.baseSpeed + Math.sin(raceTime * 0.4 + ai.phase) * 1.2;
-    ai.curSpeed += (desired - ai.curSpeed) * Math.min(1, 3 * dt);
-    ai.s += ai.curSpeed * dt;
-    ai.progress += ai.curSpeed * dt / L * TAU;
-    const p = posAt(ai.s);
-    ai.lane = THREE.MathUtils.clamp(ai.laneBase + Math.sin(raceTime * 0.3 + ai.phase) * 2.2, -(HALF_W - 2), HALF_W - 2);
-    ai.vLane = Math.cos(raceTime * 0.3 + ai.phase) * 2.2 * 0.3;
-    ai.group.position.set(p.x + p.nx * ai.lane, FLY_Y + Math.sin(raceTime * 2 + ai.phase) * 0.15, p.z + p.nz * ai.lane);
-    ai.heading = Math.atan2(p.tx, p.tz);
-    ai.group.rotation.y = ai.heading + THREE.MathUtils.clamp(ai.vLane * 0.035, -0.4, 0.4);
-    ai.group.rotation.z = THREE.MathUtils.clamp(-ai.vLane * 0.05, -0.55, 0.55);
+    ai.wanderT -= dt;
+    if (ai.wanderT <= 0) {
+      ai.wanderT = 2 + Math.random() * 4;
+      ai.turn = (Math.random() * 2 - 1) * 0.55;
+    }
+    const dist = Math.hypot(ai.x, ai.z);
+    if (dist > FENCE_R - 30) {
+      const toCenter = Math.atan2(-ai.x, -ai.z);
+      ai.heading += wrapDelta(toCenter - ai.heading) * Math.min(1, 2 * dt);
+      ai.turn = 0;
+    } else {
+      ai.heading += ai.turn * dt;
+    }
+    ai.curSpeed += (ai.baseSpeed - ai.curSpeed) * Math.min(1, 1.5 * dt);
+    ai.x += Math.sin(ai.heading) * ai.curSpeed * dt;
+    ai.z += Math.cos(ai.heading) * ai.curSpeed * dt;
+    const maxR = FENCE_R - 2;
+    const d2 = Math.hypot(ai.x, ai.z);
+    if (d2 > maxR) { ai.x *= maxR / d2; ai.z *= maxR / d2; }
+    ai.group.position.set(ai.x, FLY_Y + Math.sin(raceTime * 2 + ai.phase) * 0.15, ai.z);
+    ai.group.rotation.y = ai.heading;
+    ai.group.rotation.z = THREE.MathUtils.clamp(-ai.turn * 0.8, -0.55, 0.55);
   }
 }
 
@@ -1059,13 +973,9 @@ function updateCamera(dt) {
   camera.lookAt(player.x + fx * 8, FLY_Y, player.z + fz * 8);
 }
 
-const placeOf = () => 1 + ais.filter(ai => ai.progress > player.progress).length;
-
 function updateHUD() {
-  hudLap.textContent = `Круг ${Math.min(lap, LAPS)}/${LAPS}`;
-  hudPos.textContent = `Место ${placeOf()}`;
   hudStars.textContent = `⭐ ${starsCollected}`;
-  hudTime.textContent = `${raceTime.toFixed(1)} с`;
+  hudDowns.textContent = `💥 ${player.downs}`;
 }
 
 function updateStars(dt) {
@@ -1087,28 +997,6 @@ function updateStars(dt) {
       sfxStar();
     }
   }
-}
-
-function fmt(t) {
-  const m = Math.floor(t / 60);
-  const s = (t % 60).toFixed(1);
-  return m > 0 ? `${m} мин ${s} с` : `${s} с`;
-}
-
-function finishRace() {
-  state = 'end';
-  const names = ['🥇 Первое', '🥈 Второе', '🥉 Третье', '4-е', '5-е', '6-е', '7-е'];
-  const p = placeOf();
-  endTitle.textContent = `${names[p - 1]} место!`;
-  endInfo.innerHTML = `Время: ${fmt(raceTime)} · Лучший круг: ${fmt(bestLap)} · Звёзд: ${starsCollected} ⭐`;
-  endEl.classList.remove('hidden');
-  document.getElementById('controls').classList.add('hidden');
-  const fx = Math.sin(player.heading);
-  const fz = Math.cos(player.heading);
-  trophy.position.set(player.x + fx * 6, 0, player.z + fz * 6);
-  trophy.rotation.y = player.heading;
-  trophy.visible = true;
-  sfxFinish();
 }
 
 const clock = new THREE.Clock();
@@ -1142,10 +1030,10 @@ function animate() {
     }
     if (countT <= 0) {
       countdownEl.classList.add('hidden');
-      state = 'race';
+      state = 'play';
     }
     updateCamera(dt);
-  } else if (state === 'race') {
+  } else if (state === 'play') {
     raceTime += dt;
     updatePlayer(dt);
     updateAIs(dt);
@@ -1154,27 +1042,17 @@ function animate() {
     updateStars(dt);
     updateCamera(dt);
     updateHUD();
-
-    const newLap = Math.floor(player.progress / TAU) + 1;
-    if (newLap > lap) {
-      const lapTime = raceTime - lapStart;
-      if (!bestLap || lapTime < bestLap) bestLap = lapTime;
-      lapStart = raceTime;
-      lap = newLap;
-    }
-    if (player.progress >= LAPS * TAU) finishRace();
   } else {
     updateCamera(dt);
-    if (trophy.visible) trophy.rotation.y += 1.5 * dt;
   }
 
   updateExplosions(dt);
   updatePuffs(dt);
 
   if (actx && engineGain) {
-    const running = state === 'race' || state === 'count';
+    const running = state === 'play' || state === 'count';
     engineGain.gain.setTargetAtTime(running ? 0.035 : 0, actx.currentTime, 0.1);
-    const f = 85 + Math.abs(player.vLane) * 5;
+    const f = 85 + Math.abs(player.bank) * 20;
     engineOsc.frequency.setTargetAtTime(f, actx.currentTime, 0.05);
     engineOsc2.frequency.setTargetAtTime(f * 1.007, actx.currentTime, 0.05);
   }
