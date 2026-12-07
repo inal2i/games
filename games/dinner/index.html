@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Обед — накорми зверят</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(#8ed6f9 0%, #b8e8fb 45%, #d8f3e3 70%, #a9e29b 100%);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #game {
+    position: fixed;
+    inset: 0;
+    touch-action: none;
+    overflow: hidden;
+  }
+  #hint {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,255,255,.75);
+    color: #4a3b2a;
+    font-size: clamp(13px, 2.4vw, 18px);
+    font-weight: 700;
+    padding: 8px 18px;
+    border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.12);
+    white-space: nowrap;
+    z-index: 5;
+    pointer-events: none;
+  }
+  #mute {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    right: 12px;
+    z-index: 20;
+    font-size: 24px;
+    width: 46px;
+    height: 46px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255,255,255,.8);
+    box-shadow: 0 3px 10px rgba(0,0,0,.15);
+    cursor: pointer;
+  }
+  #menuLink {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 12px;
+    z-index: 20;
+    font-size: 24px;
+    width: 46px;
+    height: 46px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255,255,255,.8);
+    box-shadow: 0 3px 10px rgba(0,0,0,.15);
+    cursor: pointer;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #sun {
+    position: absolute;
+    top: 6%;
+    right: 8%;
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffe680 30%, #ffd23f 70%);
+    box-shadow: 0 0 60px 25px rgba(255, 220, 100, .55);
+    animation: sunPulse 4s ease-in-out infinite;
+  }
+  @keyframes sunPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+  .cloud {
+    position: absolute;
+    background: #fff;
+    border-radius: 999px;
+    opacity: .9;
+    animation: drift linear infinite;
+  }
+  .cloud::before, .cloud::after {
+    content: "";
+    position: absolute;
+    background: #fff;
+    border-radius: 50%;
+  }
+  .cloud::before { width: 60%; height: 160%; left: 12%; top: -60%; }
+  .cloud::after { width: 45%; height: 130%; right: 12%; top: -40%; }
+  @keyframes drift {
+    from { transform: translateX(-25vw); }
+    to { transform: translateX(125vw); }
+  }
+  #table {
+    position: absolute;
+    left: -5vw;
+    right: -5vw;
+    bottom: 0;
+    height: 22vh;
+    min-height: 110px;
+    background: linear-gradient(#c98a4b 0 18%, #b06f35 18% 100%);
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -8px 24px rgba(90, 50, 10, .25);
+    z-index: 2;
+  }
+  #table::before {
+    content: "";
+    position: absolute;
+    top: 5.4%;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: rgba(255, 255, 255, .25);
+  }
+  #animals {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(22vh - 46px);
+    display: flex;
+    justify-content: space-evenly;
+    align-items: flex-end;
+    z-index: 3;
+  }
+  .animal {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: clamp(120px, 26vw, 240px);
+  }
+  .dots {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+    background: rgba(255,255,255,.7);
+    padding: 6px 10px;
+    border-radius: 999px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  }
+  .dot {
+    width: clamp(10px, 1.8vw, 16px);
+    height: clamp(10px, 1.8vw, 16px);
+    border-radius: 50%;
+    background: rgba(0,0,0,.14);
+    transition: transform .25s, background .25s;
+  }
+  .dot.on { transform: scale(1.25); }
+  .face {
+    width: clamp(96px, 17vw, 170px);
+    filter: drop-shadow(0 6px 8px rgba(0,0,0,.18));
+    transition: transform .2s;
+  }
+  .plate {
+    width: clamp(96px, 16vw, 160px);
+    height: clamp(32px, 5.4vw, 54px);
+    margin-top: -8px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 35%, #ffffff 55%, #d9dbe0 100%);
+    border: 3px solid #b9bcc4;
+    box-shadow: 0 6px 10px rgba(0,0,0,.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .plate .bite {
+    font-size: clamp(24px, 4.5vw, 42px);
+    position: absolute;
+    top: -60%;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .animal.eat .face { animation: bounce .45s ease; }
+  .animal.eat .plate .bite { animation: bitePop .6s ease forwards; }
+  @keyframes bounce {
+    0% { transform: translateY(0) scale(1); }
+    35% { transform: translateY(-14px) scale(1.08, .92); }
+    65% { transform: translateY(0) scale(.94, 1.08); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  @keyframes bitePop {
+    0% { opacity: 0; transform: translateY(14px) scale(.4); }
+    35% { opacity: 1; transform: translateY(-6px) scale(1.15); }
+    100% { opacity: 0; transform: translateY(-26px) scale(.9); }
+  }
+  .animal.wrong .face { animation: shake .45s ease; }
+  @keyframes shake {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-8deg); }
+    50% { transform: rotate(8deg); }
+    75% { transform: rotate(-6deg); }
+  }
+  .animal.full .dot { background: #ffd23f; }
+  .animal.full .face { animation: cheer 1s ease infinite; }
+  @keyframes cheer {
+    0%, 100% { transform: translateY(0) rotate(0); }
+    50% { transform: translateY(-6px) rotate(-3deg); }
+  }
+  .mouth-open, .eye-happy { display: none; }
+  .animal.eat .mouth-smile { display: none; }
+  .animal.eat .mouth-open { display: block; }
+  .animal.full .eye-open, .animal.full .mouth-open { display: none; }
+  .animal.full .eye-happy { display: block; }
+  .animal.full .mouth-smile { display: block; }
+  .food {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-size: clamp(56px, 11vw, 100px);
+    line-height: 1;
+    z-index: 10;
+    cursor: grab;
+    will-change: transform;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,.25));
+  }
+  .food span { display: inline-block; animation: sway 1.6s ease-in-out infinite; }
+  @keyframes sway {
+    0%, 100% { transform: rotate(-10deg); }
+    50% { transform: rotate(10deg); }
+  }
+  .food.drag { z-index: 30; cursor: grabbing; filter: drop-shadow(0 10px 12px rgba(0,0,0,.3)); }
+  .food.gone { transition: opacity .35s, transform .35s; opacity: 0; pointer-events: none; }
+  #win {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    background: rgba(255, 255, 255, .55);
+    backdrop-filter: blur(4px);
+  }
+  #win.show { display: flex; }
+  #win h1 {
+    font-size: clamp(28px, 6vw, 56px);
+    color: #2f7d32;
+    text-align: center;
+    text-shadow: 0 3px 0 #fff;
+  }
+  #win p {
+    font-size: clamp(16px, 3vw, 26px);
+    color: #4a3b2a;
+    text-align: center;
+    font-weight: 600;
+  }
+  #again {
+    font-size: clamp(18px, 3vw, 26px);
+    font-weight: 800;
+    color: #fff;
+    background: linear-gradient(#ffb347, #ff8c42);
+    border: none;
+    border-radius: 999px;
+    padding: 14px 40px;
+    box-shadow: 0 6px 0 #d96a20, 0 10px 18px rgba(0,0,0,.25);
+    cursor: pointer;
+  }
+  #again:active { transform: translateY(4px); box-shadow: 0 2px 0 #d96a20; }
+  .confetti {
+    position: absolute;
+    top: -20px;
+    width: 12px;
+    height: 18px;
+    border-radius: 3px;
+    z-index: 35;
+    animation: fall linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); }
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="sun"></div>
+  <div id="hint">🍽 Перетащи еду зверёнку такого же цвета!</div>
+  <button id="mute" aria-label="Звук">🔊</button>
+  <a id="menuLink" href="../" title="Список игр" target="_top">🎮</a>
+  <div id="animals"></div>
+  <div id="table"></div>
+  <div id="win">
+    <h1>🎉 Обед окончен!</h1>
+    <p>Все зверята сыты и довольны!</p>
+    <button id="again">▶ Играть снова</button>
+  </div>
+</div>
+
+<script>
+const COLORS = {
+  red:    { foods: ['🍎','🍓','🍉','🍅'], css: '#f2545b' },
+  green:  { foods: ['🥦','🍏','🥝','🥒'], css: '#3fa34d' },
+  yellow: { foods: ['🍌','🧀','🍋','🍍'], css: '#f7c948' }
+};
+const NEED = 5;
+
+const game = document.getElementById('game');
+const animalsBox = document.getElementById('animals');
+const winBox = document.getElementById('win');
+const hint = document.getElementById('hint');
+
+let animals = [];
+let foods = [];
+let dragging = null;
+let spawnTimer = 0;
+let running = true;
+let lastTime = 0;
+
+const svgCache = {};
+function animalSVG(kind, color) {
+  if (svgCache[kind]) return svgCache[kind];
+  const eyes = (x1, x2, y) => `
+    <g class="eye-open">
+      <circle cx="${x1}" cy="${y}" r="7" fill="#fff"/><circle class="pupil" cx="${x1}" cy="${y + 1}" r="3.6" fill="#2b2b2b"/>
+      <circle cx="${x2}" cy="${y}" r="7" fill="#fff"/><circle class="pupil" cx="${x2}" cy="${y + 1}" r="3.6" fill="#2b2b2b"/>
+    </g>
+    <g class="eye-happy" stroke="#2b2b2b" stroke-width="4" stroke-linecap="round" fill="none">
+      <path d="M ${x1 - 7} ${y + 3} Q ${x1} ${y - 6} ${x1 + 7} ${y + 3}"/>
+      <path d="M ${x2 - 7} ${y + 3} Q ${x2} ${y - 6} ${x2 + 7} ${y + 3}"/>
+    </g>`;
+  const cheeks = (y) => `
+    <circle cx="30" cy="${y}" r="6.5" fill="#ffffff" opacity=".55"/>
+    <circle cx="90" cy="${y}" r="6.5" fill="#ffffff" opacity=".55"/>`;
+  const mouth = (my) => `
+    <path class="mouth-smile" d="M 51 ${my} Q 60 ${my + 7} 69 ${my}" stroke="#5b2a2d" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <ellipse class="mouth-open" cx="60" cy="${my + 3}" rx="9" ry="7" fill="#7a2b2f"/>`;
+  let body = '';
+  if (kind === 'cat') {
+    body = `
+      <path d="M 24 44 L 16 8 L 50 26 Z" fill="${color}"/>
+      <path d="M 96 44 L 104 8 L 70 26 Z" fill="${color}"/>
+      <path d="M 27 38 L 23 18 L 42 28 Z" fill="#ffd3d6"/>
+      <path d="M 93 38 L 97 18 L 78 28 Z" fill="#ffd3d6"/>
+      <ellipse cx="60" cy="66" rx="44" ry="40" fill="${color}"/>
+      ${eyes(45, 75, 58)}
+      ${cheeks(74)}
+      <path d="M 55 71 L 65 71 L 60 77 Z" fill="#7a2b2f"/>
+      <path d="M 14 66 L 32 68 M 14 76 L 32 74 M 106 66 L 88 68 M 106 76 L 88 74" stroke="rgba(255,255,255,.6)" stroke-width="2.5" stroke-linecap="round"/>
+      ${mouth(82)}`;
+  } else if (kind === 'frog') {
+    body = `
+      <circle cx="30" cy="34" r="17" fill="${color}"/>
+      <circle cx="90" cy="34" r="17" fill="${color}"/>
+      <ellipse cx="60" cy="70" rx="47" ry="38" fill="${color}"/>
+      <circle cx="30" cy="34" r="11" fill="#fff"/><circle cx="30" cy="36" r="5.5" fill="#2b2b2b"/>
+      <circle cx="90" cy="34" r="11" fill="#fff"/><circle cx="90" cy="36" r="5.5" fill="#2b2b2b"/>
+      <g class="eye-happy" stroke="#2b2b2b" stroke-width="4" stroke-linecap="round" fill="none">
+        <path d="M 21 36 Q 30 27 39 36"/><path d="M 81 36 Q 90 27 99 36"/>
+      </g>
+      ${cheeks(70)}
+      ${mouth(80)}`;
+  } else {
+    body = `
+      <path d="M 50 26 Q 55 8 66 18 Q 72 6 78 24" stroke="${color}" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <circle cx="60" cy="68" r="43" fill="${color}"/>
+      ${eyes(45, 75, 60)}
+      ${cheeks(76)}
+      <path d="M 51 74 L 69 74 L 60 85 Z" fill="#f08c2e"/>
+      ${mouth(88)}`;
+  }
+  const svg = `<svg class="face" viewBox="0 0 120 112" aria-hidden="true">${body}</svg>`;
+  svgCache[kind] = svg;
+  return svg;
+}
+
+function makeClouds() {
+  const specs = [
+    { top: '8%', w: 110, dur: 70 },
+    { top: '20%', w: 80, dur: 95 },
+    { top: '32%', w: 130, dur: 120 }
+  ];
+  specs.forEach(s => {
+    const c = document.createElement('div');
+    c.className = 'cloud';
+    c.style.top = s.top;
+    c.style.width = s.w + 'px';
+    c.style.height = (s.w * 0.34) + 'px';
+    c.style.animationDuration = s.dur + 's';
+    c.style.animationDelay = (-Math.random() * s.dur) + 's';
+    game.appendChild(c);
+  });
+}
+
+function buildAnimals() {
+  const kinds = [
+    { key: 'red', kind: 'cat' },
+    { key: 'green', kind: 'frog' },
+    { key: 'yellow', kind: 'chick' }
+  ];
+  animalsBox.innerHTML = '';
+  animals = kinds.map(k => {
+    const el = document.createElement('div');
+    el.className = 'animal';
+    const dots = Array.from({ length: NEED }, () => '<div class="dot"></div>').join('');
+    el.innerHTML = `<div class="dots">${dots}</div>${animalSVG(k.kind, COLORS[k.key].css)}<div class="plate"><span class="bite"></span></div>`;
+    el.style.setProperty('--c', COLORS[k.key].css);
+    animalsBox.appendChild(el);
+    return {
+      key: k.key, kind: k.kind, el,
+      fed: 0,
+      dots: [...el.querySelectorAll('.dot')],
+      bite: el.querySelector('.bite')
+    };
+  });
+}
+
+function neededColors() {
+  const need = animals.filter(a => a.fed < NEED);
+  return need.map(a => a.key);
+}
+
+function spawnFood() {
+  const pool = neededColors();
+  if (!pool.length) return;
+  const key = pool[Math.floor(Math.random() * pool.length)];
+  const list = COLORS[key].foods;
+  const emoji = list[Math.floor(Math.random() * list.length)];
+  const el = document.createElement('div');
+  el.className = 'food';
+  el.innerHTML = `<span>${emoji}</span>`;
+  el.style.filter += ` drop-shadow(0 0 10px ${COLORS[key].css}66)`;
+  game.appendChild(el);
+  const size = el.getBoundingClientRect().width;
+  const w = game.clientWidth;
+  const f = {
+    el, key, emoji, size,
+    x: size / 2 + Math.random() * (w - size * 2),
+    y: -size,
+    vy: 46 + Math.random() * 24,
+    dragging: false
+  };
+  foods.push(f);
+  el.addEventListener('pointerdown', e => startDrag(e, f));
+  positionFood(f);
+}
+
+function positionFood(f) {
+  f.el.style.transform = `translate(${f.x - f.size / 2}px, ${f.y - f.size / 2}px)`;
+}
+
+function startDrag(e, f) {
+  if (dragging || !running) return;
+  e.preventDefault();
+  f.dragging = true;
+  dragging = f;
+  f.el.classList.add('drag');
+  f.el.setPointerCapture(e.pointerId);
+  f.el.addEventListener('pointermove', onDrag);
+  f.el.addEventListener('pointerup', endDrag);
+  f.el.addEventListener('pointercancel', endDrag);
+  beep(500, 0.05, 'sine', 0.08);
+}
+
+function onDrag(e) {
+  if (!dragging) return;
+  e.preventDefault();
+  dragging.x = e.clientX;
+  dragging.y = e.clientY;
+  positionFood(dragging);
+}
+
+function endDrag(e) {
+  const f = dragging;
+  if (!f) return;
+  f.el.removeEventListener('pointermove', onDrag);
+  f.el.removeEventListener('pointerup', endDrag);
+  f.el.removeEventListener('pointercancel', endDrag);
+  dragging = null;
+  f.dragging = false;
+  f.el.classList.remove('drag');
+  const target = animalAt(e.clientX, e.clientY);
+  if (target) {
+    feed(target, f);
+  }
+}
+
+function animalAt(x, y) {
+  for (const a of animals) {
+    const r = a.el.getBoundingClientRect();
+    if (x > r.left - 30 && x < r.right + 30 && y > r.top - 30 && y < r.bottom + 20) {
+      return a;
+    }
+  }
+  return null;
+}
+
+function feed(a, f) {
+  removeFood(f, true);
+  if (a.fed >= NEED) {
+    fullWiggle(a);
+    wrongSound();
+    return;
+  }
+  if (a.key !== f.key) {
+    a.el.classList.remove('wrong');
+    void a.el.offsetWidth;
+    a.el.classList.add('wrong');
+    wrongSound();
+    return;
+  }
+  a.fed++;
+  a.dots[a.fed - 1].classList.add('on');
+  a.dots[a.fed - 1].style.background = COLORS[a.key].css;
+  a.bite.textContent = f.emoji;
+  a.el.classList.remove('eat');
+  void a.el.offsetWidth;
+  a.el.classList.add('eat');
+  nomSound();
+  if (a.fed >= NEED) {
+    setTimeout(() => a.el.classList.add('full'), 500);
+  }
+  if (animals.every(x => x.fed >= NEED)) {
+    setTimeout(win, 700);
+  }
+}
+
+function fullWiggle(a) {
+  a.el.classList.remove('wrong');
+  void a.el.offsetWidth;
+  a.el.classList.add('wrong');
+}
+
+function removeFood(f, fast) {
+  const i = foods.indexOf(f);
+  if (i === -1) return;
+  foods.splice(i, 1);
+  if (fast) {
+    f.el.remove();
+  } else {
+    f.el.classList.add('gone');
+    f.el.style.transform += ' scale(.5)';
+    setTimeout(() => f.el.remove(), 400);
+  }
+}
+
+function update(dt) {
+  const limitY = game.clientHeight - game.clientHeight * 0.2 + 10;
+  for (const f of [...foods]) {
+    if (f.dragging) continue;
+    f.y += f.vy * dt;
+    positionFood(f);
+    if (f.y > limitY) removeFood(f, false);
+  }
+}
+
+function loop(t) {
+  if (!running) return;
+  const dt = Math.min((t - lastTime) / 1000, 0.05);
+  lastTime = t;
+  spawnTimer -= dt;
+  if (spawnTimer <= 0 && foods.length < 3 && neededColors().length) {
+    spawnFood();
+    spawnTimer = 1.3 + Math.random() * 0.6;
+  }
+  update(dt);
+  requestAnimationFrame(loop);
+}
+
+let audioCtx = null;
+let muted = false;
+function beep(freq, dur, type = 'sine', vol = 0.15, delay = 0) {
+  if (muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime + delay;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function nomSound() {
+  beep(340, 0.09, 'square', 0.12);
+  beep(240, 0.12, 'square', 0.12, 0.1);
+}
+function wrongSound() {
+  beep(220, 0.16, 'sawtooth', 0.08);
+  beep(160, 0.22, 'sawtooth', 0.08, 0.14);
+}
+function winSound() {
+  [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.2, 'triangle', 0.15, i * 0.13));
+}
+
+document.getElementById('mute').addEventListener('click', e => {
+  muted = !muted;
+  e.currentTarget.textContent = muted ? '🔇' : '🔊';
+});
+
+function confetti() {
+  const palette = ['#f2545b', '#3fa34d', '#f7c948', '#5aa9e6', '#ff8c42', '#b388eb'];
+  for (let i = 0; i < 90; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = palette[i % palette.length];
+    c.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+    c.style.animationDelay = Math.random() * 0.8 + 's';
+    c.style.transform = `rotate(${Math.random() * 360}deg)`;
+    game.appendChild(c);
+    setTimeout(() => c.remove(), 5200);
+  }
+}
+
+function win() {
+  running = false;
+  foods.forEach(f => removeFood(f, true));
+  winSound();
+  confetti();
+  winBox.classList.add('show');
+}
+
+document.getElementById('again').addEventListener('click', () => {
+  winBox.classList.remove('show');
+  buildAnimals();
+  foods.forEach(f => f.el.remove());
+  foods = [];
+  running = true;
+  spawnTimer = 0.4;
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+});
+
+window.addEventListener('resize', () => foods.forEach(positionFood));
+
+makeClouds();
+buildAnimals();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

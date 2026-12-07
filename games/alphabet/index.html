@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Алфавит — зайчик собирает цветочки</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(#aee3f9 0%, #cdeefb 40%, #dff3e0 70%, #a8dd8d 100%);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  #game {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #board {
+    position: relative;
+    width: min(100vw, 66.6vh);
+    aspect-ratio: 2 / 3;
+  }
+  #sun {
+    position: absolute;
+    top: 4%;
+    right: 6%;
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffe680 30%, #ffd23f 70%);
+    box-shadow: 0 0 60px 25px rgba(255, 220, 100, .55);
+    animation: sunPulse 4s ease-in-out infinite;
+    z-index: 0;
+  }
+  @keyframes sunPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+  .cloud {
+    position: absolute;
+    background: #fff;
+    border-radius: 999px;
+    opacity: .9;
+    animation: drift linear infinite;
+    z-index: 0;
+  }
+  .cloud::before, .cloud::after {
+    content: "";
+    position: absolute;
+    background: #fff;
+    border-radius: 50%;
+  }
+  .cloud::before { width: 60%; height: 160%; left: 12%; top: -60%; }
+  .cloud::after { width: 45%; height: 130%; right: 12%; top: -40%; }
+  @keyframes drift {
+    from { transform: translateX(-30vw); }
+    to { transform: translateX(110vw); }
+  }
+  .c1 { width: 120px; height: 42px; top: 8%; animation-duration: 55s; }
+  .c2 { width: 90px; height: 32px; top: 20%; animation-duration: 75s; animation-delay: -30s; }
+  .c3 { width: 70px; height: 26px; top: 3%; animation-duration: 95s; animation-delay: -60s; }
+  .btn {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    z-index: 30;
+    font-size: 24px;
+    width: 46px;
+    height: 46px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255,255,255,.8);
+    box-shadow: 0 3px 10px rgba(0,0,0,.15);
+    cursor: pointer;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #mute { right: 12px; }
+  #menuLink { left: 12px; }
+  #hint {
+    position: absolute;
+    top: calc(64px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,255,255,.8);
+    color: #4a3b2a;
+    font-size: clamp(14px, 2.6vw, 20px);
+    font-weight: 700;
+    padding: 8px 20px;
+    border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.12);
+    white-space: nowrap;
+    z-index: 25;
+    pointer-events: none;
+  }
+  #modes {
+    position: absolute;
+    top: calc(112px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 4px;
+    z-index: 25;
+    background: rgba(255,255,255,.55);
+    padding: 4px;
+    border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.1);
+  }
+  #modes button {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-weight: 700;
+    color: #4a3b2a;
+    opacity: .6;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: clamp(12px, 2.2vw, 16px);
+  }
+  #modes button.active {
+    background: #fff;
+    opacity: 1;
+    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+  }
+  #pathSvg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+  .deco {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: calc(var(--u) * 11);
+    line-height: 1;
+    z-index: 1;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,.12));
+  }
+  #house {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: calc(var(--u) * 14);
+    line-height: 1;
+    z-index: 2;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 3px rgba(0,0,0,.15));
+  }
+  .flower {
+    position: absolute;
+    width: 12%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    z-index: 3;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity .45s ease, filter .45s ease;
+  }
+  .flower svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 3px 3px rgba(0,0,0,.18));
+  }
+  .flower.next svg {
+    animation: pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.16); }
+  }
+  .flower.done {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .flower.wrong svg {
+    animation: shake .4s ease;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8%) rotate(-6deg); }
+    50% { transform: translateX(8%) rotate(6deg); }
+    75% { transform: translateX(-6%) rotate(-4deg); }
+  }
+  #bunny {
+    position: absolute;
+    transform: translate(-50%, -85%);
+    font-size: calc(var(--u) * 11);
+    line-height: 1;
+    z-index: 4;
+    pointer-events: none;
+    transition: left .55s ease-in-out, top .55s ease-in-out;
+  }
+  #bunny span {
+    display: inline-block;
+    filter: drop-shadow(0 4px 3px rgba(0,0,0,.2));
+  }
+  #bunny.jump span {
+    animation: hop .55s ease-in-out;
+  }
+  @keyframes hop {
+    0%, 100% { transform: translateY(0) scale(1); }
+    30% { transform: translateY(-70%) scale(1.06, .94); }
+    60% { transform: translateY(0) scale(.94, 1.06); }
+    80% { transform: translateY(-12%) scale(1); }
+  }
+  #win {
+    position: fixed;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    background: rgba(255,255,255,.65);
+    backdrop-filter: blur(4px);
+    z-index: 40;
+    text-align: center;
+  }
+  #win.show { display: flex; }
+  #win .emoji { font-size: clamp(4rem, 15vw, 7rem); animation: bounceIn .6s ease; }
+  @keyframes bounceIn {
+    0% { transform: scale(0); }
+    60% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+  #win h1 {
+    font-size: clamp(1.8rem, 7vw, 3rem);
+    color: #3e7d32;
+  }
+  #win p {
+    font-size: clamp(1rem, 4vw, 1.4rem);
+    color: #4a3b2a;
+    opacity: .8;
+  }
+  #again {
+    margin-top: .5rem;
+    font-size: clamp(1.1rem, 4.5vw, 1.5rem);
+    font-weight: 700;
+    color: #fff;
+    background: #66bb6a;
+    border: none;
+    border-radius: 999px;
+    padding: .8em 2em;
+    box-shadow: 0 6px 16px rgba(76, 175, 80, .45);
+    cursor: pointer;
+  }
+  #again:active { transform: scale(.96); }
+  .confetti {
+    position: absolute;
+    top: -4vh;
+    width: 12px;
+    height: 18px;
+    border-radius: 3px;
+    z-index: 50;
+    animation: fall linear forwards;
+    pointer-events: none;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); }
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="sun"></div>
+  <div class="cloud c1"></div>
+  <div class="cloud c2"></div>
+  <div class="cloud c3"></div>
+  <button id="menuLink" class="btn" title="Список игр" onclick="location.href='../'">🎮</button>
+  <button id="mute" class="btn" aria-label="Звук">🔊</button>
+  <div id="hint">Собери цветочки по алфавиту!</div>
+  <div id="modes">
+    <button data-mode="ru" class="active">АБВ</button>
+    <button data-mode="en">ABC</button>
+    <button data-mode="num">123</button>
+  </div>
+  <div id="board">
+    <svg id="pathSvg" viewBox="0 0 1000 1500" preserveAspectRatio="none"></svg>
+    <span id="house">🏡</span>
+    <div id="bunny"><span>🐰</span></div>
+  </div>
+  <div id="win">
+    <span class="emoji">🎉🐰🏆</span>
+    <h1>Молодец!</h1>
+    <p id="winText">Зайчик собрал весь алфавит!</p>
+    <button id="again">▶ Играть снова</button>
+  </div>
+</div>
+<script>
+const RU = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'.split('');
+const RU_SAY = {'А':'а','Б':'бэ','В':'вэ','Г':'гэ','Д':'дэ','Е':'е','Ё':'ё','Ж':'жэ','З':'зэ','И':'и','Й':'и краткая','К':'ка','Л':'эль','М':'эм','Н':'эн','О':'о','П':'пэ','Р':'эр','С':'эс','Т':'тэ','У':'у','Ф':'эф','Х':'ха','Ц':'цэ','Ч':'че','Ш':'ша','Щ':'ща','Ъ':'твёрдый знак','Ы':'ы','Ь':'мягкий знак','Э':'э','Ю':'ю','Я':'я'};
+const EN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const NUMS = Array.from({ length: 20 }, (_, i) => String(i + 1));
+
+const MODES = {
+  ru: { items: RU, say: l => RU_SAY[l], lang: 'ru-RU', unit: 'букву', intro: 'Собери цветочки по алфавиту!', win: 'Зайчик собрал весь алфавит!' },
+  en: { items: EN, say: l => l, lang: 'en-US', unit: 'букву', intro: 'Collect the flowers in ABC order!', win: 'Зайчик собрал весь английский алфавит!' },
+  num: { items: NUMS, say: l => l, lang: 'ru-RU', unit: 'цифру', intro: 'Собери цветочки по порядку!', win: 'Зайчик собрал все цифры!' }
+};
+
+const COLORS = ['#ff8fb1','#ffd54f','#b39ddb','#81d4fa','#a5d6a7','#ffab91','#f48fb1','#ffe082','#90caf9','#ce93d8'];
+
+const board = document.getElementById('board');
+const pathSvg = document.getElementById('pathSvg');
+const bunny = document.getElementById('bunny');
+const house = document.getElementById('house');
+const hint = document.getElementById('hint');
+const winBox = document.getElementById('win');
+const winText = document.getElementById('winText');
+
+let mode = 'ru';
+let items = [];
+let muted = false;
+let flowerPoints = [];
+let housePoint = [120, 200];
+let idx = 0;
+
+function setSize() {
+  board.style.setProperty('--u', (board.clientWidth / 100) + 'px');
+}
+setSize();
+window.addEventListener('resize', setSize);
+
+function rowPoints(y, from, to, n) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const x = n === 1 ? (from + to) / 2 : from + (to - from) * i / (n - 1);
+    pts.push([Math.round(x * 10) / 10, y]);
+  }
+  return pts;
+}
+
+function layout(n) {
+  const rows = Math.ceil(n / 9);
+  const base = Math.floor(n / rows);
+  const extra = n % rows;
+  const points = [];
+  const flowerPts = [];
+  let prevEnd = null;
+  for (let r = 0; r < rows; r++) {
+    const count = base + (r < extra ? 1 : 0);
+    const y = 1300 - r * 300;
+    const ltr = r % 2 === 0;
+    const pts = rowPoints(y, ltr ? 120 : 880, ltr ? 880 : 120, count);
+    if (r === 0) {
+      points.push([pts[0][0], 1450]);
+    } else {
+      const turnX = ltr ? 60 : 940;
+      points.push([turnX, (prevEnd[1] + y) / 2]);
+    }
+    points.push(...pts);
+    flowerPts.push(...pts);
+    prevEnd = pts[pts.length - 1];
+  }
+  const housePt = [prevEnd[0], prevEnd[1] - 200];
+  points.push(housePt);
+  return { points, flowerPts, housePt };
+}
+
+function roundedPath(pts, r) {
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const [x2, y2] = pts[i + 1];
+    const d1 = Math.hypot(x1 - x0, y1 - y0);
+    const d2 = Math.hypot(x2 - x1, y2 - y1);
+    const rr = Math.min(r, d1 / 2, d2 / 2);
+    const inX = x1 - (x1 - x0) / d1 * rr;
+    const inY = y1 - (y1 - y0) / d1 * rr;
+    const outX = x1 + (x2 - x1) / d2 * rr;
+    const outY = y1 + (y2 - y1) / d2 * rr;
+    d += ` L ${inX.toFixed(1)} ${inY.toFixed(1)} Q ${x1} ${y1} ${outX.toFixed(1)} ${outY.toFixed(1)}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L ${last[0]} ${last[1]}`;
+  return d;
+}
+
+const DECO = [
+  ['🌳', 4, 12], ['🌲', 94, 9], ['🌲', 95, 42], ['🌳', 4, 47],
+  ['🌲', 5, 76], ['🌳', 95, 72], ['🍄', 30, 92], ['🌿', 70, 93], ['🌼', 50, 4]
+];
+for (const [e, x, y] of DECO) {
+  const s = document.createElement('span');
+  s.className = 'deco';
+  s.textContent = e;
+  s.style.left = x + '%';
+  s.style.top = y + '%';
+  board.appendChild(s);
+}
+
+let flowers = [];
+
+function build(m) {
+  mode = m;
+  const cfg = MODES[m];
+  items = cfg.items;
+  const { points, flowerPts, housePt } = layout(items.length);
+  flowerPoints = flowerPts;
+  housePoint = housePt;
+  const d = roundedPath(points, 46);
+  pathSvg.innerHTML = `
+    <path d="${d}" fill="none" stroke="#c9a06b" stroke-width="82" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="#e8cf9f" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 30" opacity=".55"/>
+  `;
+  house.style.left = (housePt[0] / 10) + '%';
+  house.style.top = (housePt[1] / 15) + '%';
+  for (const f of flowers) f.remove();
+  flowers = [];
+  items.forEach((label, i) => {
+    const [x, y] = flowerPts[i];
+    const btn = document.createElement('button');
+    btn.className = 'flower';
+    btn.style.left = (x / 10) + '%';
+    btn.style.top = (y / 15) + '%';
+    const color = COLORS[i % COLORS.length];
+    let petals = '';
+    for (let p = 0; p < 6; p++) {
+      const a = p * Math.PI / 3 - Math.PI / 2;
+      const cx = 50 + Math.cos(a) * 27;
+      const cy = 50 + Math.sin(a) * 27;
+      petals += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="19.5" fill="${color}" stroke="rgba(0,0,0,.08)" stroke-width="1.5"/>`;
+    }
+    btn.innerHTML = `<svg viewBox="0 0 100 100">${petals}
+      <circle cx="50" cy="50" r="25" fill="#fffdf5" stroke="rgba(0,0,0,.14)" stroke-width="2"/>
+      <text x="50" y="${label.length > 1 ? 60 : 63}" text-anchor="middle" font-size="${label.length > 1 ? 27 : 34}" font-weight="700" fill="#4a3b2a" font-family="'SF Pro Rounded','Segoe UI',system-ui,sans-serif">${label}</text>
+    </svg>`;
+    btn.addEventListener('click', () => tap(i));
+    board.appendChild(btn);
+    flowers.push(btn);
+  });
+  idx = 0;
+  bunny.style.left = (points[0][0] / 10) + '%';
+  bunny.style.top = (points[0][1] / 15) + '%';
+  hint.textContent = cfg.intro;
+  winText.textContent = cfg.win;
+  flowers[0].classList.add('next');
+}
+
+function unlockAudio() {
+  try {
+    if (!window.audioCtx) window.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (window.audioCtx.state === 'suspended') window.audioCtx.resume();
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', unlockAudio, { once: true });
+
+function beep(freq, dur, type = 'sine', vol = 0.15, delay = 0, slideTo = null) {
+  if (muted) return;
+  try {
+    if (!window.audioCtx) window.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = window.audioCtx.currentTime + delay;
+    const o = window.audioCtx.createOscillator();
+    const g = window.audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g).connect(window.audioCtx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function boing() { beep(260, 0.28, 'sine', 0.2, 0, 780); }
+function pop() { beep(880, 0.09, 'triangle', 0.16); beep(1320, 0.12, 'triangle', 0.14, 0.07); }
+function buzz() { beep(130, 0.16, 'square', 0.1); }
+function winSound() {
+  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, 0.22, 'triangle', 0.16, i * 0.14));
+}
+
+let voices = { ru: null, en: null };
+function pickVoices() {
+  const vs = speechSynthesis.getVoices();
+  voices.ru = vs.find(v => v.lang === 'ru-RU') || vs.find(v => v.lang && v.lang.toLowerCase().startsWith('ru')) || null;
+  voices.en = vs.find(v => v.lang === 'en-US') || vs.find(v => v.lang && v.lang.toLowerCase().startsWith('en')) || null;
+}
+pickVoices();
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = pickVoices;
+
+function say(text, lang) {
+  if (muted || !window.speechSynthesis) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    const v = voices[lang.startsWith('en') ? 'en' : 'ru'];
+    if (v) u.voice = v;
+    u.rate = 0.95;
+    u.pitch = 1.3;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+function updateHint() {
+  if (idx >= items.length) {
+    hint.textContent = 'Домой! 🏡';
+  } else {
+    hint.textContent = 'Найди ' + MODES[mode].unit + ': ' + items[idx];
+  }
+}
+
+function hopTo(xPct, yPct) {
+  bunny.style.left = xPct + '%';
+  bunny.style.top = yPct + '%';
+  bunny.classList.remove('jump');
+  void bunny.offsetWidth;
+  bunny.classList.add('jump');
+  boing();
+}
+
+function tap(i) {
+  if (i !== idx) {
+    buzz();
+    const f = flowers[i];
+    f.classList.remove('wrong');
+    void f.offsetWidth;
+    f.classList.add('wrong');
+    return;
+  }
+  const cfg = MODES[mode];
+  const [x, y] = flowerPoints[i];
+  unlockAudio();
+  say(cfg.say(items[i]), cfg.lang);
+  hopTo(x / 10, y / 15);
+  pop();
+  flowers[i].classList.add('done');
+  idx++;
+  updateHint();
+  if (idx === items.length) {
+    setTimeout(() => {
+      hopTo(housePoint[0] / 10, (housePoint[1] + 50) / 15);
+      setTimeout(win, 700);
+    }, 650);
+  } else {
+    flowers[idx].classList.add('next');
+  }
+}
+
+function confetti() {
+  const palette = ['#f2545b', '#3fa34d', '#f7c948', '#5aa9e6', '#ff8c42', '#b388eb'];
+  for (let i = 0; i < 90; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = palette[i % palette.length];
+    c.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+    c.style.animationDelay = Math.random() * 0.8 + 's';
+    c.style.transform = `rotate(${Math.random() * 360}deg)`;
+    document.getElementById('game').appendChild(c);
+    setTimeout(() => c.remove(), 5200);
+  }
+}
+
+function win() {
+  winSound();
+  confetti();
+  winBox.classList.add('show');
+}
+
+document.getElementById('mute').addEventListener('click', e => {
+  muted = !muted;
+  e.currentTarget.textContent = muted ? '🔇' : '🔊';
+  if (muted && window.speechSynthesis) speechSynthesis.cancel();
+});
+
+document.getElementById('again').addEventListener('click', () => {
+  winBox.classList.remove('show');
+  build(mode);
+});
+
+document.querySelectorAll('#modes button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#modes button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    winBox.classList.remove('show');
+    build(b.dataset.mode);
+  });
+});
+
+build('ru');
+</script>
+</body>
+</html>

@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Пазлозавр — пазлы для малышей</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(#aee3f9 0%, #cdeefb 45%, #dff3e0 75%, #b5e69f 100%);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #game {
+    position: fixed;
+    inset: 0;
+    touch-action: none;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #board {
+    width: min(100vw, 133vh);
+    height: min(75vw, 100vh);
+    max-height: 100%;
+  }
+  #hint {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,255,255,.75);
+    color: #4a3b2a;
+    font-size: clamp(13px, 2.4vw, 18px);
+    font-weight: 700;
+    padding: 8px 18px;
+    border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.12);
+    white-space: nowrap;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .btn {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    z-index: 20;
+    font-size: 24px;
+    width: 46px;
+    height: 46px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255,255,255,.8);
+    box-shadow: 0 3px 10px rgba(0,0,0,.15);
+    cursor: pointer;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #mute { right: 12px; }
+  #skip { right: 66px; }
+  #menuLink { left: 12px; }
+  .slot > * {
+    fill: rgba(244,247,252,.92);
+    stroke: #8b98ad;
+    stroke-width: 2.5;
+    stroke-dasharray: 7 6;
+    stroke-linejoin: round;
+  }
+  .slot.active > * {
+    fill: rgba(255,213,79,.45);
+    stroke: #f7a11b;
+    stroke-dasharray: none;
+  }
+  .piece { cursor: grab; }
+  .piece.drag { cursor: grabbing; }
+  .piece > g > * {
+    stroke: rgba(0,0,0,.16);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+  .piece.locked { pointer-events: none; }
+  .piece.locked > g { filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
+  #sun {
+    position: absolute;
+    top: 6%;
+    right: 8%;
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffe680 30%, #ffd23f 70%);
+    box-shadow: 0 0 60px 25px rgba(255, 220, 100, .55);
+    animation: sunPulse 4s ease-in-out infinite;
+    z-index: 0;
+  }
+  @keyframes sunPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+  .cloud {
+    position: absolute;
+    background: #fff;
+    border-radius: 999px;
+    opacity: .9;
+    animation: drift linear infinite;
+    z-index: 0;
+  }
+  .cloud::before, .cloud::after {
+    content: "";
+    position: absolute;
+    background: #fff;
+    border-radius: 50%;
+  }
+  .cloud::before { width: 60%; height: 160%; left: 12%; top: -60%; }
+  .cloud::after { width: 45%; height: 130%; right: 12%; top: -40%; }
+  @keyframes drift {
+    from { transform: translateX(-25vw); }
+    to { transform: translateX(125vw); }
+  }
+  #win {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    background: rgba(255, 255, 255, .55);
+    backdrop-filter: blur(4px);
+  }
+  #win.show { display: flex; }
+  #win .trophy {
+    font-size: clamp(80px, 20vw, 160px);
+    line-height: 1;
+    animation: trophy 1s ease infinite;
+    filter: drop-shadow(0 8px 14px rgba(0,0,0,.25));
+  }
+  @keyframes trophy {
+    0%, 100% { transform: translateY(0) rotate(-4deg); }
+    50% { transform: translateY(-16px) rotate(4deg) scale(1.06); }
+  }
+  #win h1 {
+    font-size: clamp(28px, 6vw, 56px);
+    color: #e0940b;
+    text-align: center;
+    text-shadow: 0 3px 0 #fff;
+  }
+  #win p {
+    font-size: clamp(16px, 3vw, 26px);
+    color: #4a3b2a;
+    text-align: center;
+    font-weight: 600;
+  }
+  #next {
+    font-size: clamp(18px, 3vw, 26px);
+    font-weight: 800;
+    color: #fff;
+    background: linear-gradient(#ffb347, #ff8c42);
+    border: none;
+    border-radius: 999px;
+    padding: 14px 40px;
+    box-shadow: 0 6px 0 #d96a20, 0 10px 18px rgba(0,0,0,.25);
+    cursor: pointer;
+  }
+  #next:active { transform: translateY(4px); box-shadow: 0 2px 0 #d96a20; }
+  .confetti {
+    position: absolute;
+    top: -20px;
+    width: 12px;
+    height: 18px;
+    border-radius: 3px;
+    z-index: 35;
+    animation: fall linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); }
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="sun"></div>
+  <button id="menuLink" class="btn" title="Список игр" onclick="location.href='../'">🎮</button>
+  <button id="skip" class="btn" title="Другой пазл" aria-label="Другой пазл">🔀</button>
+  <button id="mute" class="btn" aria-label="Звук">🔊</button>
+  <div id="hint"></div>
+  <svg id="board" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet">
+    <rect x="10" y="10" width="380" height="280" rx="26" fill="rgba(255,255,255,.4)"/>
+    <g id="slots"></g>
+    <g id="piecesLayer"></g>
+  </svg>
+  <div id="win">
+    <span class="trophy">🏆</span>
+    <h1>Молодец!</h1>
+    <p>Пазл собран!</p>
+    <button id="next">▶ Ещё пазл</button>
+  </div>
+</div>
+
+<script>
+const PUZZLES = [
+  {
+    name: 'Машинка', emoji: '🚗',
+    pieces: [
+      { body: '<rect x="55" y="118" width="250" height="58" rx="20" fill="#f2545b"/>' },
+      { body: '<path d="M 115 118 L 142 78 Q 147 70 157 70 L 238 70 Q 250 70 256 80 L 278 118 Z" fill="#ff8c5a"/><rect x="162" y="82" width="42" height="28" rx="6" fill="#bde3ff"/>' },
+      { body: '<circle cx="110" cy="180" r="26" fill="#3b3f52"/><circle cx="110" cy="180" r="11" fill="#cfd6e4"/>' },
+      { body: '<circle cx="250" cy="180" r="26" fill="#3b3f52"/><circle cx="250" cy="180" r="11" fill="#cfd6e4"/>' },
+      { body: '<circle cx="303" cy="142" r="9" fill="#ffd23f"/>' }
+    ]
+  },
+  {
+    name: 'Динозаврик', emoji: '🦕',
+    pieces: [
+      { body: '<ellipse cx="185" cy="140" rx="80" ry="48" fill="#7bc86c"/><circle cx="150" cy="128" r="5" fill="#5da34f"/><circle cx="205" cy="132" r="5" fill="#5da34f"/>' },
+      { body: '<ellipse cx="305" cy="108" rx="40" ry="27" fill="#8ed47e"/>',
+        detail: '<circle cx="316" cy="100" r="5.5" fill="#2b2b2b"/><circle cx="318" cy="98" r="1.8" fill="#fff"/><path d="M 322 118 Q 334 124 340 114" stroke="#3e7a34" stroke-width="3" stroke-linecap="round" fill="none"/>' },
+      { body: '<ellipse cx="272" cy="128" rx="34" ry="16" fill="#7bc86c" transform="rotate(-25 272 128)"/>' },
+      { body: '<path d="M 118 126 Q 60 122 38 94 Q 50 144 105 166 Z" fill="#6ab35c"/>' },
+      { body: '<rect x="140" y="172" width="28" height="36" rx="13" fill="#6ab35c"/>' },
+      { body: '<rect x="205" y="172" width="28" height="36" rx="13" fill="#6ab35c"/>' }
+    ]
+  },
+  {
+    name: 'Котик', emoji: '🐱',
+    pieces: [
+      { body: '<ellipse cx="160" cy="158" rx="72" ry="46" fill="#f7b267"/><ellipse cx="160" cy="168" rx="38" ry="26" fill="#ffe3c2"/>' },
+      { body: '<circle cx="270" cy="98" r="40" fill="#f7b267"/><path d="M 242 72 L 233 38 L 264 57 Z" fill="#f7b267"/><path d="M 298 72 L 307 38 L 276 57 Z" fill="#f7b267"/><path d="M 243 66 L 239 48 L 256 59 Z" fill="#ffd3d6"/><path d="M 297 66 L 301 48 L 284 59 Z" fill="#ffd3d6"/>',
+        detail: '<circle cx="256" cy="94" r="5.5" fill="#2b2b2b"/><circle cx="258" cy="92" r="1.8" fill="#fff"/><circle cx="284" cy="94" r="5.5" fill="#2b2b2b"/><circle cx="286" cy="92" r="1.8" fill="#fff"/><path d="M 265 106 L 275 106 L 270 113 Z" fill="#f06292"/><path d="M 270 113 Q 270 120 262 121 M 270 113 Q 270 120 278 121" stroke="#5b2a2d" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M 236 102 L 216 98 M 237 110 L 218 112 M 304 102 L 324 98 M 303 110 L 322 112" stroke="#8a5a2b" stroke-width="2" stroke-linecap="round"/>' },
+      { body: '<path d="M 96 172 Q 45 175 40 133 Q 39 116 55 116 Q 51 143 93 145 Z" fill="#f7a04b"/>' },
+      { body: '<ellipse cx="132" cy="198" rx="22" ry="11" fill="#f7b267"/>' },
+      { body: '<ellipse cx="188" cy="198" rx="22" ry="11" fill="#f7b267"/>' }
+    ]
+  },
+  {
+    name: 'Самолётик', emoji: '✈️',
+    pieces: [
+      { body: '<ellipse cx="195" cy="140" rx="98" ry="27" fill="#5aa9e6"/><circle cx="235" cy="133" r="9" fill="#dff1ff"/><circle cx="262" cy="133" r="9" fill="#dff1ff"/>' },
+      { body: '<path d="M 175 130 L 138 78 Q 134 70 143 70 L 168 70 Q 175 70 179 77 L 205 126 Z" fill="#f7c948"/>' },
+      { body: '<path d="M 180 152 L 156 194 Q 152 202 160 203 L 178 204 Q 184 204 187 198 L 208 156 Z" fill="#f7c948"/>' },
+      { body: '<path d="M 124 130 L 102 84 Q 99 76 108 76 L 126 76 Q 133 76 136 83 L 154 120 Z" fill="#ff8c5a"/>' },
+      { body: '<ellipse cx="297" cy="138" rx="7" ry="24" fill="#f2545b"/><circle cx="297" cy="138" r="5" fill="#ffd23f"/>' }
+    ]
+  },
+  {
+    name: 'Цветочек', emoji: '🌸',
+    pieces: [
+      { body: '<path d="M 194 156 Q 190 210 196 254 L 210 254 Q 206 210 209 156 Z" fill="#3fa34d"/>' },
+      { body: '<ellipse cx="162" cy="202" rx="30" ry="13" fill="#4db85c" transform="rotate(22 162 202)"/>' },
+      { body: '<ellipse cx="240" cy="224" rx="28" ry="12" fill="#4db85c" transform="rotate(-20 240 224)"/>' },
+      { body: '<circle cx="231" cy="120" r="16" fill="#f06292"/><circle cx="217" cy="146" r="16" fill="#f06292"/><circle cx="186" cy="146" r="16" fill="#f06292"/><circle cx="171" cy="120" r="16" fill="#f06292"/><circle cx="186" cy="94" r="16" fill="#f06292"/><circle cx="217" cy="94" r="16" fill="#f06292"/>' },
+      { body: '<circle cx="201" cy="120" r="15" fill="#ffd23f"/>' }
+    ]
+  },
+  {
+    name: 'Домик', emoji: '🏠',
+    pieces: [
+      { body: '<rect x="130" y="130" width="140" height="80" rx="6" fill="#ffe0a3"/>' },
+      { body: '<path d="M 112 132 L 200 66 L 288 132 Z" fill="#e2574c"/>' },
+      { body: '<rect x="184" y="158" width="36" height="52" rx="8" fill="#a3653a"/><circle cx="212" cy="186" r="3" fill="#ffd23f"/>' },
+      { body: '<rect x="146" y="150" width="26" height="26" rx="5" fill="#bde3ff"/><rect x="230" y="150" width="26" height="26" rx="5" fill="#bde3ff"/>' },
+      { body: '<rect x="246" y="82" width="18" height="34" rx="4" fill="#8d6e63"/>' }
+    ]
+  },
+  {
+    name: 'Рыбка', emoji: '🐟',
+    pieces: [
+      { body: '<ellipse cx="185" cy="150" rx="68" ry="42" fill="#5aa9e6"/>',
+        detail: '<circle cx="148" cy="140" r="7" fill="#2b2b2b"/><circle cx="150" cy="138" r="2.2" fill="#fff"/><path d="M 125 152 Q 138 160 125 166" stroke="#3d8bd4" stroke-width="3" fill="none" stroke-linecap="round"/>' },
+      { body: '<path d="M 248 150 L 298 116 Q 288 150 298 184 Z" fill="#3d8bd4"/>' },
+      { body: '<path d="M 172 112 Q 190 82 212 112 Z" fill="#3d8bd4"/>' },
+      { body: '<path d="M 178 188 Q 194 214 212 186 Z" fill="#3d8bd4"/>' },
+      { body: '<circle cx="278" cy="96" r="8" fill="rgba(255,255,255,.75)"/><circle cx="292" cy="76" r="6" fill="rgba(255,255,255,.75)"/><circle cx="300" cy="58" r="4.5" fill="rgba(255,255,255,.75)"/>' }
+    ]
+  },
+  {
+    name: 'Кораблик', emoji: '⛵',
+    pieces: [
+      { body: '<path d="M 108 172 L 292 172 L 262 212 L 138 212 Z" fill="#e2574c"/>',
+        detail: '<circle cx="160" cy="192" r="7" fill="#fff"/><circle cx="200" cy="192" r="7" fill="#fff"/><circle cx="240" cy="192" r="7" fill="#fff"/>' },
+      { body: '<rect x="196" y="76" width="9" height="96" rx="4" fill="#8d6e63"/>' },
+      { body: '<path d="M 206 84 L 272 164 L 206 164 Z" fill="#bde3ff"/>' },
+      { body: '<path d="M 195 88 L 130 164 L 195 164 Z" fill="#f7c948"/>' },
+      { body: '<path d="M 200 60 L 234 70 L 200 80 Z" fill="#f06292"/>' },
+      { body: '<path d="M 80 224 Q 100 212 120 224 T 160 224 T 200 224 T 240 224 T 280 224 T 320 224" stroke="#5aa9e6" stroke-width="7" fill="none" stroke-linecap="round"/>' }
+    ]
+  },
+  {
+    name: 'Ракета', emoji: '🚀',
+    pieces: [
+      { body: '<path d="M 200 62 Q 234 108 234 168 L 166 168 Q 166 108 200 62 Z" fill="#eceff4"/>' },
+      { body: '<circle cx="200" cy="122" r="15" fill="#5aa9e6"/><circle cx="200" cy="122" r="15" fill="none" stroke="#8b98ad" stroke-width="3"/>' },
+      { body: '<path d="M 166 128 L 136 178 L 166 168 Z" fill="#e2574c"/>' },
+      { body: '<path d="M 234 128 L 264 178 L 234 168 Z" fill="#e2574c"/>' },
+      { body: '<path d="M 178 170 Q 200 228 222 170 Q 211 180 200 176 Q 189 180 178 170 Z" fill="#ff8c42"/>' }
+    ]
+  },
+  {
+    name: 'Грибок', emoji: '🍄',
+    pieces: [
+      { body: '<path d="M 112 142 Q 200 40 288 142 Q 200 168 112 142 Z" fill="#e2574c"/>' },
+      { body: '<circle cx="168" cy="106" r="14" fill="#fff"/><circle cx="226" cy="96" r="11" fill="#fff"/><circle cx="248" cy="126" r="9" fill="#fff"/>' },
+      { body: '<path d="M 172 152 Q 168 196 176 212 L 226 212 Q 234 196 230 152 Q 200 162 172 152 Z" fill="#fff3e0"/>' },
+      { body: '<path d="M 140 214 Q 136 200 148 196 Q 150 208 158 212 Z" fill="#3fa34d"/>' },
+      { body: '<path d="M 244 212 Q 252 200 262 202 Q 258 212 254 214 Z" fill="#3fa34d"/>' }
+    ]
+  },
+  {
+    name: 'Бабочка', emoji: '🦋',
+    pieces: [
+      { body: '<ellipse cx="200" cy="150" rx="12" ry="52" fill="#5d4037"/>',
+        detail: '<path d="M 193 102 Q 180 76 168 74" stroke="#5d4037" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M 207 102 Q 220 76 232 74" stroke="#5d4037" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="166" cy="72" r="6" fill="#5d4037"/><circle cx="234" cy="72" r="6" fill="#5d4037"/><circle cx="195" cy="118" r="3" fill="#fff"/><circle cx="205" cy="118" r="3" fill="#fff"/>' },
+      { body: '<circle cx="158" cy="112" r="36" fill="#f7c948"/><circle cx="158" cy="112" r="16" fill="#f06292"/>' },
+      { body: '<circle cx="242" cy="112" r="36" fill="#f7c948"/><circle cx="242" cy="112" r="16" fill="#f06292"/>' },
+      { body: '<circle cx="164" cy="184" r="27" fill="#5aa9e6"/>' },
+      { body: '<circle cx="236" cy="184" r="27" fill="#5aa9e6"/>' }
+    ]
+  },
+  {
+    name: 'Дерево', emoji: '🌳',
+    pieces: [
+      { body: '<path d="M 184 236 L 190 150 L 210 150 L 216 236 Z" fill="#8d6e63"/>' },
+      { body: '<circle cx="160" cy="120" r="42" fill="#4db85c"/>' },
+      { body: '<circle cx="240" cy="120" r="42" fill="#4db85c"/>' },
+      { body: '<circle cx="200" cy="86" r="46" fill="#5cc96a"/>' },
+      { body: '<circle cx="176" cy="132" r="8" fill="#e53935"/><circle cx="228" cy="120" r="8" fill="#e53935"/><circle cx="204" cy="98" r="8" fill="#e53935"/>' }
+    ]
+  },
+  {
+    name: 'Мороженое', emoji: '🍦',
+    pieces: [
+      { body: '<path d="M 170 148 L 230 148 L 200 236 Z" fill="#e0a04f"/>',
+        detail: '<path d="M 180 165 L 220 165 M 186 182 L 214 182 M 192 199 L 208 199" stroke="#c68642" stroke-width="3" stroke-linecap="round"/>' },
+      { body: '<circle cx="200" cy="128" r="34" fill="#f8bbd0"/>' },
+      { body: '<circle cx="200" cy="94" r="26" fill="#bde3ff"/>' },
+      { body: '<circle cx="200" cy="62" r="10" fill="#e53935"/><path d="M 200 52 Q 204 42 212 40" stroke="#3fa34d" stroke-width="3" fill="none" stroke-linecap="round"/>' },
+      { body: '<rect x="246" y="66" width="13" height="58" rx="6" fill="#a3653a" transform="rotate(20 252 95)"/>' }
+    ]
+  },
+  {
+    name: 'Улитка', emoji: '🐌',
+    pieces: [
+      { body: '<circle cx="236" cy="138" r="48" fill="#f7a11b"/>',
+        detail: '<circle cx="236" cy="138" r="30" fill="none" stroke="#e08a0b" stroke-width="6"/><circle cx="236" cy="138" r="14" fill="none" stroke="#e08a0b" stroke-width="6"/>' },
+      { body: '<path d="M 120 198 Q 128 162 168 170 L 250 184 Q 286 190 282 200 Q 278 206 260 206 L 134 204 Z" fill="#8ed47e"/>' },
+      { body: '<path d="M 138 170 L 128 128" stroke="#6ab35c" stroke-width="8" fill="none" stroke-linecap="round"/>',
+        detail: '<circle cx="127" cy="122" r="9" fill="#fff"/><circle cx="127" cy="122" r="4" fill="#2b2b2b"/>' },
+      { body: '<path d="M 158 166 L 156 124" stroke="#6ab35c" stroke-width="8" fill="none" stroke-linecap="round"/>',
+        detail: '<circle cx="156" cy="118" r="9" fill="#fff"/><circle cx="156" cy="118" r="4" fill="#2b2b2b"/>' },
+      { body: '<path d="M 288 196 Q 300 192 302 184" stroke="#6ab35c" stroke-width="6" fill="none" stroke-linecap="round"/>' }
+    ]
+  },
+  {
+    name: 'Черепаха', emoji: '🐢',
+    pieces: [
+      { body: '<ellipse cx="196" cy="140" rx="76" ry="52" fill="#4db85c"/>' },
+      { body: '<circle cx="196" cy="140" r="30" fill="#3fa34d"/><circle cx="160" cy="118" r="14" fill="#3fa34d"/><circle cx="232" cy="118" r="14" fill="#3fa34d"/><circle cx="160" cy="164" r="14" fill="#3fa34d"/><circle cx="232" cy="164" r="14" fill="#3fa34d"/>' },
+      { body: '<circle cx="284" cy="140" r="21" fill="#7bc86c"/>',
+        detail: '<circle cx="290" cy="134" r="4.5" fill="#2b2b2b"/><path d="M 296 146 Q 290 150 284 147" stroke="#3e7a34" stroke-width="2.5" fill="none" stroke-linecap="round"/>' },
+      { body: '<ellipse cx="150" cy="192" rx="20" ry="11" fill="#7bc86c"/>' },
+      { body: '<ellipse cx="238" cy="192" rx="20" ry="11" fill="#7bc86c"/>' },
+      { body: '<path d="M 120 148 L 100 140 L 116 158 Z" fill="#7bc86c"/>' }
+    ]
+  },
+  {
+    name: 'Мишка', emoji: '🧸',
+    pieces: [
+      { body: '<ellipse cx="200" cy="192" rx="46" ry="40" fill="#b98a5a"/>' },
+      { body: '<ellipse cx="200" cy="198" rx="27" ry="25" fill="#e8c39e"/>' },
+      { body: '<circle cx="200" cy="112" r="42" fill="#b98a5a"/>',
+        detail: '<circle cx="185" cy="104" r="5" fill="#2b2b2b"/><circle cx="215" cy="104" r="5" fill="#2b2b2b"/><circle cx="200" cy="124" r="7" fill="#5d4037"/><path d="M 200 131 L 200 138 M 200 138 Q 192 144 187 140 M 200 138 Q 208 144 213 140" stroke="#5d4037" stroke-width="2.5" fill="none" stroke-linecap="round"/>' },
+      { body: '<circle cx="164" cy="76" r="15" fill="#b98a5a"/><circle cx="164" cy="76" r="7" fill="#e8c39e"/>' },
+      { body: '<circle cx="236" cy="76" r="15" fill="#b98a5a"/><circle cx="236" cy="76" r="7" fill="#e8c39e"/>' },
+      { body: '<circle cx="160" cy="210" r="13" fill="#e8c39e"/><circle cx="240" cy="210" r="13" fill="#e8c39e"/>' }
+    ]
+  },
+  {
+    name: 'Пчёлка', emoji: '🐝',
+    pieces: [
+      { body: '<ellipse cx="210" cy="150" rx="56" ry="38" fill="#ffd23f"/>' },
+      { body: '<path d="M 200 114 L 200 186 M 232 118 L 232 182" stroke="#3b3f52" stroke-width="12" stroke-linecap="round" fill="none"/>' },
+      { body: '<circle cx="148" cy="150" r="19" fill="#3b3f52"/>',
+        detail: '<circle cx="142" cy="144" r="4" fill="#fff"/>' },
+      { body: '<ellipse cx="206" cy="102" rx="30" ry="18" fill="rgba(255,255,255,.8)" transform="rotate(-18 206 102)" stroke="#bde3ff" stroke-width="3"/>' },
+      { body: '<ellipse cx="242" cy="106" rx="26" ry="15" fill="rgba(255,255,255,.8)" transform="rotate(14 242 106)" stroke="#bde3ff" stroke-width="3"/>' },
+      { body: '<path d="M 264 148 L 286 150 L 264 158 Z" fill="#3b3f52"/>' }
+    ]
+  },
+  {
+    name: 'Воздушный шар', emoji: '🎈',
+    pieces: [
+      { body: '<ellipse cx="180" cy="112" rx="54" ry="64" fill="#f2545b"/>',
+        detail: '<ellipse cx="162" cy="92" rx="14" ry="22" fill="rgba(255,255,255,.35)" transform="rotate(-20 162 92)"/>' },
+      { body: '<path d="M 172 174 L 188 174 L 180 188 Z" fill="#c62828"/>' },
+      { body: '<path d="M 180 188 Q 160 218 180 246" stroke="#8b98ad" stroke-width="4" fill="none" stroke-linecap="round"/>' },
+      { body: '<ellipse cx="268" cy="130" rx="27" ry="32" fill="#5aa9e6"/>' },
+      { body: '<path d="M 268 162 Q 280 190 268 214" stroke="#8b98ad" stroke-width="3.5" fill="none" stroke-linecap="round"/>' }
+    ]
+  },
+  {
+    name: 'Пароход', emoji: '🚢',
+    pieces: [
+      { body: '<path d="M 96 182 L 304 182 L 276 218 L 124 218 Z" fill="#5aa9e6"/>',
+        detail: '<circle cx="150" cy="200" r="6" fill="#fff"/><circle cx="185" cy="200" r="6" fill="#fff"/><circle cx="220" cy="200" r="6" fill="#fff"/><circle cx="255" cy="200" r="6" fill="#fff"/>' },
+      { body: '<rect x="166" y="146" width="88" height="36" rx="6" fill="#ffffff"/>' },
+      { body: '<rect x="196" y="108" width="26" height="38" rx="5" fill="#e2574c"/><rect x="196" y="108" width="26" height="10" fill="#3b3f52"/>' },
+      { body: '<path d="M 209 100 Q 216 84 226 82 Q 220 94 222 102 Z" fill="rgba(255,255,255,.8)"/>' },
+      { body: '<path d="M 70 232 Q 90 220 110 232 T 150 232 T 190 232 T 230 232 T 270 232 T 310 232" stroke="#5aa9e6" stroke-width="7" fill="none" stroke-linecap="round"/>' },
+      { body: '<circle cx="284" cy="96" r="12" fill="#ffd23f"/>' }
+    ]
+  },
+  {
+    name: 'Зайчик', emoji: '🐰',
+    pieces: [
+      { body: '<ellipse cx="200" cy="194" rx="44" ry="34" fill="#e0d7cf"/>' },
+      { body: '<circle cx="200" cy="134" r="38" fill="#e0d7cf"/>',
+        detail: '<circle cx="186" cy="128" r="5" fill="#2b2b2b"/><circle cx="214" cy="128" r="5" fill="#2b2b2b"/><path d="M 196 142 L 204 142 L 200 148 Z" fill="#f06292"/><path d="M 200 148 Q 200 154 194 155 M 200 148 Q 200 154 206 155" stroke="#5b4a3f" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="170" cy="144" r="7" fill="#f3c1c6"/><circle cx="230" cy="144" r="7" fill="#f3c1c6"/>' },
+      { body: '<ellipse cx="172" cy="72" rx="12" ry="38" fill="#e0d7cf" transform="rotate(-8 172 72)"/><ellipse cx="172" cy="76" rx="5" ry="26" fill="#f3c1c6" transform="rotate(-8 172 76)"/>' },
+      { body: '<ellipse cx="228" cy="72" rx="12" ry="38" fill="#e0d7cf" transform="rotate(8 228 72)"/><ellipse cx="228" cy="76" rx="5" ry="26" fill="#f3c1c6" transform="rotate(8 228 76)"/>' },
+      { body: '<circle cx="244" cy="212" r="14" fill="#f3ebe4"/>' }
+    ]
+  }
+];
+
+const game = document.getElementById('game');
+const board = document.getElementById('board');
+const slotsLayer = document.getElementById('slots');
+const piecesLayer = document.getElementById('piecesLayer');
+const hint = document.getElementById('hint');
+const winBox = document.getElementById('win');
+
+let puzzle = null;
+let pieces = [];
+let drag = null;
+
+function svgPoint(e) {
+  const pt = board.createSVGPoint();
+  pt.x = e.clientX;
+  pt.y = e.clientY;
+  return pt.matrixTransform(board.getScreenCTM().inverse());
+}
+
+function build(idx) {
+  puzzle = PUZZLES[idx];
+  pieces = [];
+  piecesLayer.innerHTML = '';
+  slotsLayer.innerHTML = '';
+  winBox.classList.remove('show');
+  hint.textContent = `${puzzle.emoji} ${puzzle.name} · уровень ${idx + 1} из ${PUZZLES.length}`;
+
+  puzzle.pieces.forEach((p, i) => {
+    const slot = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    slot.setAttribute('class', 'slot');
+    slot.innerHTML = p.body;
+    slotsLayer.appendChild(slot);
+    p.slotEl = slot;
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'piece');
+    g.innerHTML = `<g>${p.body || ''}${p.detail || ''}</g>`;
+    piecesLayer.appendChild(g);
+
+    const item = { el: g, slotEl: slot, dx: 0, dy: 0, locked: false };
+    g.addEventListener('pointerdown', e => startDrag(e, item));
+    pieces.push(item);
+  });
+
+  scatter();
+}
+
+function scatter() {
+  const n = pieces.length;
+  const order = pieces.map((_, i) => i).sort(() => Math.random() - 0.5);
+  order.forEach((pi, slotIdx) => {
+    const p = pieces[pi];
+    const bb = p.el.getBBox();
+    const slotW = 380 / n;
+    let cx = 20 + (slotIdx + 0.5) * slotW + (Math.random() - 0.5) * slotW * 0.5;
+    const dxMin = 16 - bb.x;
+    const dxMax = 384 - (bb.x + bb.width);
+    let dx = cx - (bb.x + bb.width / 2);
+    dx = Math.max(dxMin, Math.min(dxMax, dx));
+
+    const dyMin = 202 - bb.y;
+    const dyMax = 288 - (bb.y + bb.height);
+    let dy;
+    if (dyMin > dyMax) {
+      dy = 245 - (bb.y + bb.height / 2);
+    } else {
+      const cy = 222 + Math.random() * 46;
+      dy = Math.max(dyMin, Math.min(dyMax, cy - (bb.y + bb.height / 2)));
+    }
+    p.dx = Math.round(dx);
+    p.dy = Math.round(dy);
+    p.el.style.transition = 'none';
+    p.el.style.transform = `translate(${p.dx}px, ${p.dy}px)`;
+  });
+}
+
+function startDrag(e, p) {
+  if (drag || p.locked) return;
+  e.preventDefault();
+  unlockAudio();
+  drag = { p, sx: svgPoint(e).x, sy: svgPoint(e).y, startDx: p.dx, startDy: p.dy };
+  p.el.classList.add('drag');
+  p.el.style.transition = 'none';
+  piecesLayer.appendChild(p.el);
+  p.slotEl.classList.add('active');
+  p.el.setPointerCapture(e.pointerId);
+  p.el.addEventListener('pointermove', onDrag);
+  p.el.addEventListener('pointerup', endDrag);
+  p.el.addEventListener('pointercancel', endDrag);
+  beep(520, 0.05, 'sine', 0.08);
+}
+
+function onDrag(e) {
+  if (!drag) return;
+  e.preventDefault();
+  const p = drag.p;
+  const pt = svgPoint(e);
+  p.dx = drag.startDx + (pt.x - drag.sx);
+  p.dy = drag.startDy + (pt.y - drag.sy);
+  const bb = p.el.getBBox();
+  p.dx = Math.max(10 - bb.x, Math.min(390 - (bb.x + bb.width), p.dx));
+  p.dy = Math.max(10 - bb.y, Math.min(296 - (bb.y + bb.height), p.dy));
+  p.el.style.transform = `translate(${p.dx}px, ${p.dy}px)`;
+}
+
+function endDrag(e) {
+  if (!drag) return;
+  const p = drag.p;
+  if (!p) return;
+  p.el.removeEventListener('pointermove', onDrag);
+  p.el.removeEventListener('pointerup', endDrag);
+  p.el.removeEventListener('pointercancel', endDrag);
+  p.slotEl.classList.remove('active');
+  p.el.classList.remove('drag');
+  drag = null;
+  if (Math.hypot(p.dx, p.dy) < 30) {
+    lockPiece(p);
+  }
+}
+
+function lockPiece(p) {
+  p.locked = true;
+  p.dx = 0;
+  p.dy = 0;
+  p.el.style.transition = 'transform .22s ease';
+  p.el.style.transform = 'translate(0px, 0px)';
+  p.el.classList.add('locked');
+  snapSound();
+  if (pieces.every(x => x.locked)) {
+    setTimeout(win, 650);
+  }
+}
+
+let audioCtx = null;
+let muted = false;
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+}
+function beep(freq, dur, type = 'sine', vol = 0.15, delay = 0) {
+  if (muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime + delay;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function snapSound() {
+  beep(660, 0.09, 'triangle', 0.14);
+  beep(880, 0.12, 'triangle', 0.14, 0.08);
+}
+function winSound() {
+  [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.2, 'triangle', 0.15, i * 0.13));
+}
+
+document.getElementById('mute').addEventListener('click', e => {
+  muted = !muted;
+  e.currentTarget.textContent = muted ? '🔇' : '🔊';
+});
+
+document.getElementById('skip').addEventListener('click', () => {
+  let idx;
+  do { idx = Math.floor(Math.random() * PUZZLES.length); } while (PUZZLES[idx] === puzzle && PUZZLES.length > 1);
+  build(idx);
+});
+
+document.getElementById('next').addEventListener('click', () => {
+  let idx;
+  do { idx = Math.floor(Math.random() * PUZZLES.length); } while (PUZZLES[idx] === puzzle && PUZZLES.length > 1);
+  build(idx);
+});
+
+function confetti() {
+  const palette = ['#f2545b', '#3fa34d', '#f7c948', '#5aa9e6', '#ff8c42', '#b388eb'];
+  for (let i = 0; i < 90; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = palette[i % palette.length];
+    c.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+    c.style.animationDelay = Math.random() * 0.8 + 's';
+    c.style.transform = `rotate(${Math.random() * 360}deg)`;
+    game.appendChild(c);
+    setTimeout(() => c.remove(), 5200);
+  }
+}
+
+function win() {
+  winSound();
+  confetti();
+  winBox.classList.add('show');
+}
+
+build(Math.floor(Math.random() * PUZZLES.length));
+</script>
+</body>
+</html>

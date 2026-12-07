@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Арифметика — считаем предметы</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(#aee3f9 0%, #cdeefb 40%, #dff3e0 70%, #a8dd8d 100%);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  #game {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #board {
+    position: relative;
+    width: min(100vw, 72vh);
+    aspect-ratio: 3 / 4;
+  }
+  #sun {
+    position: absolute;
+    top: 3%;
+    right: 5%;
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffe680 30%, #ffd23f 70%);
+    box-shadow: 0 0 60px 25px rgba(255, 220, 100, .55);
+    animation: sunPulse 4s ease-in-out infinite;
+    z-index: 0;
+  }
+  @keyframes sunPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+  .cloud {
+    position: absolute;
+    background: #fff;
+    border-radius: 999px;
+    opacity: .9;
+    animation: drift linear infinite;
+    z-index: 0;
+  }
+  .cloud::before, .cloud::after {
+    content: "";
+    position: absolute;
+    background: #fff;
+    border-radius: 50%;
+  }
+  .cloud::before { width: 60%; height: 160%; left: 12%; top: -60%; }
+  .cloud::after { width: 45%; height: 130%; right: 12%; top: -40%; }
+  @keyframes drift {
+    from { transform: translateX(-30vw); }
+    to { transform: translateX(110vw); }
+  }
+  .c1 { width: 120px; height: 42px; top: 7%; animation-duration: 55s; }
+  .c2 { width: 90px; height: 32px; top: 15%; animation-duration: 75s; animation-delay: -30s; }
+  .c3 { width: 70px; height: 26px; top: 3%; animation-duration: 95s; animation-delay: -60s; }
+  .btn {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    z-index: 30;
+    font-size: 22px;
+    width: 46px;
+    height: 46px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255,255,255,.8);
+    box-shadow: 0 3px 10px rgba(0,0,0,.15);
+    cursor: pointer;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(.94); }
+  #menuLink { left: 12px; }
+  #mute { right: 12px; }
+  #music { right: 66px; }
+  #music.off { opacity: .45; }
+  #hint {
+    position: absolute;
+    top: calc(64px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,255,255,.85);
+    color: #4a3b2a;
+    font-size: clamp(13px, 2.6vw, 19px);
+    font-weight: 700;
+    padding: 8px 18px;
+    border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.12);
+    white-space: nowrap;
+    z-index: 25;
+    pointer-events: none;
+  }
+  #modes {
+    position: absolute;
+    top: calc(110px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 4px;
+    z-index: 25;
+    background: rgba(255,255,255,.55);
+    padding: 4px;
+    border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.1);
+  }
+  #modes button {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-weight: 700;
+    color: #4a3b2a;
+    opacity: .6;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: clamp(12px, 2.2vw, 16px);
+  }
+  #modes button.active {
+    background: #fff;
+    opacity: 1;
+    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+  }
+  .deco {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: calc(var(--u) * 9);
+    line-height: 1;
+    z-index: 1;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,.12));
+  }
+  #expr {
+    position: absolute;
+    top: 27%;
+    left: 2%;
+    right: 2%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 5;
+  }
+  #answers {
+    position: absolute;
+    top: 60%;
+    left: 2%;
+    right: 2%;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 2%;
+    z-index: 5;
+  }
+  .group {
+    background: rgba(255,255,255,.75);
+    border-radius: calc(var(--u) * 5);
+    box-shadow: 0 4px 12px rgba(0,0,0,.12);
+    padding: calc(var(--u) * 1.5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--u) * 1);
+    min-width: 0;
+  }
+  #expr .group { width: 34%; }
+  #answers .group { width: 31%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #answers .group:active { transform: scale(.96); }
+  .num {
+    font-size: calc(var(--u) * 7.5);
+    font-weight: 800;
+    color: #e2574c;
+    line-height: 1;
+    text-shadow: 0 2px 0 rgba(255,255,255,.8);
+  }
+  #answers .num { color: #3e7d32; }
+  .items {
+    display: grid;
+    line-height: 1;
+    width: 100%;
+    justify-items: center;
+    align-items: center;
+  }
+  .items span { filter: drop-shadow(0 2px 1px rgba(0,0,0,.15)); }
+  .items .zero {
+    width: calc(var(--u) * 6);
+    height: calc(var(--u) * 4);
+    border: 2px dashed rgba(0,0,0,.18);
+    border-radius: calc(var(--u) * 1.5);
+  }
+  #op, #eq {
+    font-size: calc(var(--u) * 11);
+    font-weight: 800;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 3px 6px rgba(0,0,0,.25);
+    pointer-events: none;
+  }
+  #eq { font-size: calc(var(--u) * 9); color: #ffe082; }
+  .group.pulse { animation: good .5s ease; }
+  @keyframes good {
+    0%, 100% { transform: scale(1); }
+    40% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(102,187,106,.5), 0 4px 12px rgba(0,0,0,.12); }
+  }
+  .group.shake { animation: shake .4s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6%) rotate(-2deg); }
+    50% { transform: translateX(6%) rotate(2deg); }
+    75% { transform: translateX(-4%) rotate(-1deg); }
+  }
+  #win {
+    position: fixed;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    background: rgba(255,255,255,.65);
+    backdrop-filter: blur(4px);
+    z-index: 40;
+    text-align: center;
+  }
+  #win.show { display: flex; }
+  #win .emoji { font-size: clamp(4rem, 15vw, 7rem); animation: bounceIn .6s ease; }
+  @keyframes bounceIn {
+    0% { transform: scale(0); }
+    60% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+  #win h1 {
+    font-size: clamp(1.8rem, 7vw, 3rem);
+    color: #3e7d32;
+  }
+  #win p {
+    font-size: clamp(1rem, 4vw, 1.4rem);
+    color: #4a3b2a;
+    opacity: .8;
+  }
+  #again {
+    margin-top: .5rem;
+    font-size: clamp(1.1rem, 4.5vw, 1.5rem);
+    font-weight: 700;
+    color: #fff;
+    background: #66bb6a;
+    border: none;
+    border-radius: 999px;
+    padding: .8em 2em;
+    box-shadow: 0 6px 16px rgba(76, 175, 80, .45);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  #again:active { transform: scale(.96); }
+  .confetti {
+    position: absolute;
+    top: -4vh;
+    width: 12px;
+    height: 18px;
+    border-radius: 3px;
+    z-index: 50;
+    animation: fall linear forwards;
+    pointer-events: none;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); }
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="sun"></div>
+  <div class="cloud c1"></div>
+  <div class="cloud c2"></div>
+  <div class="cloud c3"></div>
+  <button id="menuLink" class="btn" title="Список игр" onclick="location.href='../'">🎮</button>
+  <button id="music" class="btn" aria-label="Музыка">🎵</button>
+  <button id="mute" class="btn" aria-label="Звук">🔊</button>
+  <div id="hint">Посчитай и выбери ответ!</div>
+  <div id="modes">
+    <button data-max="10" class="active">До 10</button>
+    <button data-max="20">До 20</button>
+    <button data-max="100">До 100</button>
+  </div>
+  <div id="board">
+    <div id="expr">
+      <div class="group" id="ga"><div class="num"></div><div class="items"></div></div>
+      <div id="op">+</div>
+      <div class="group" id="gb"><div class="num"></div><div class="items"></div></div>
+      <div id="eq">=</div>
+    </div>
+    <div id="answers"></div>
+  </div>
+  <div id="win">
+    <span class="emoji">🎉🏆</span>
+    <h1>Молодец!</h1>
+    <p id="winText">Ты решил 5 примеров!</p>
+    <button id="again">▶ Играть снова</button>
+  </div>
+</div>
+<script>
+const THEMES = [
+  { name: 'Кубики', e: ['🟦', '🟧', '🟪', '🟩'] },
+  { name: 'Звёздочки', e: ['⭐', '🌟'] },
+  { name: 'Зверята', e: ['🐰', '🐻', '🐼', '🦊', '🐸', '🐵'] },
+  { name: 'Фрукты', e: ['🍎', '🍐', '🍇', '🍓', '🍊', '🍋'] },
+  { name: 'Машинки', e: ['🚗', '🚕', '🚙', '🚌', '🚒', '🚑'] }
+];
+const DECO = [
+  ['🌳', 5, 93], ['🌲', 94, 91], ['🍄', 22, 96], ['🌿', 72, 96], ['🌼', 48, 97], ['🦋', 88, 47]
+];
+const GOAL = 5;
+const ONES = ['', 'один', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять', 'десять', 'одиннадцать', 'двенадцать', 'тринадцать', 'четырнадцать', 'пятнадцать', 'шестнадцать', 'семнадцать', 'восемнадцать', 'девятнадцать'];
+const TENS = ['', '', 'двадцать', 'тридцать', 'сорок', 'пятьдесят', 'шестьдесят', 'семьдесят', 'восемьдесят', 'девяносто'];
+
+const board = document.getElementById('board');
+const ga = document.getElementById('ga');
+const gb = document.getElementById('gb');
+const opEl = document.getElementById('op');
+const answersEl = document.getElementById('answers');
+const hint = document.getElementById('hint');
+const winBox = document.getElementById('win');
+
+let levelMax = 10;
+let score = 0;
+let locked = false;
+let muted = false;
+let musicOn = true;
+let correct = 0;
+
+function setSize() {
+  board.style.setProperty('--u', (board.clientWidth / 100) + 'px');
+}
+setSize();
+window.addEventListener('resize', setSize);
+
+for (const [e, x, y] of DECO) {
+  const s = document.createElement('span');
+  s.className = 'deco';
+  s.textContent = e;
+  s.style.left = x + '%';
+  s.style.top = y + '%';
+  board.appendChild(s);
+}
+
+function rand(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function numRu(n) {
+  if (n === 100) return 'сто';
+  if (n < 20) return ONES[n];
+  const t = Math.floor(n / 10), o = n % 10;
+  return TENS[t] + (o ? ' ' + ONES[o] : '');
+}
+
+function unlockAudio() {
+  try {
+    if (!window.audioCtx) window.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (window.audioCtx.state === 'suspended') window.audioCtx.resume();
+    startMusic();
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', unlockAudio, { once: true });
+
+function beep(freq, dur, type = 'sine', vol = 0.15, delay = 0, slideTo = null) {
+  if (muted) return;
+  try {
+    if (!window.audioCtx) window.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = window.audioCtx.currentTime + delay;
+    const o = window.audioCtx.createOscillator();
+    const g = window.audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g).connect(window.audioCtx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function pop() { beep(880, 0.09, 'triangle', 0.16); beep(1320, 0.12, 'triangle', 0.14, 0.07); }
+function buzz() { beep(130, 0.16, 'square', 0.1); beep(110, 0.2, 'square', 0.09, 0.14); }
+function ding() { [784, 988, 1175].forEach((f, i) => beep(f, 0.18, 'triangle', 0.15, i * 0.1)); }
+function winSound() {
+  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, 0.22, 'triangle', 0.16, i * 0.14));
+}
+
+const CHORDS = [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]];
+let musicStarted = false;
+function playBar() {
+  if (musicOn && !muted && window.audioCtx) {
+    const pattern = [0, 1, 2, 1, 0, 2, 1, 2];
+    CHORDS.forEach((ch, ci) => {
+      pattern.forEach((pi, i) => beep(ch[pi] * 2, 0.24, 'triangle', 0.045, ci * 2.4 + i * 0.3));
+      beep(ch[0] / 2, 2.3, 'sine', 0.05, ci * 2.4);
+    });
+  }
+  setTimeout(playBar, 9600);
+}
+function startMusic() {
+  if (musicStarted) return;
+  musicStarted = true;
+  playBar();
+}
+
+let voices = { ru: null };
+function pickVoices() {
+  const vs = speechSynthesis.getVoices();
+  voices.ru = vs.find(v => v.lang === 'ru-RU') || vs.find(v => v.lang && v.lang.toLowerCase().startsWith('ru')) || null;
+}
+if (window.speechSynthesis) {
+  pickVoices();
+  speechSynthesis.onvoiceschanged = pickVoices;
+}
+function say(text) {
+  if (muted || !window.speechSynthesis) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ru-RU';
+    if (voices.ru) u.voice = voices.ru;
+    u.rate = 0.95;
+    u.pitch = 1.25;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+function renderGroup(el, count, emoji) {
+  el.querySelector('.num').textContent = count;
+  const box = el.querySelector('.items');
+  const cap = levelMax <= 10 ? 3 : levelMax <= 20 ? 4 : 10;
+  const cols = Math.min(count || 1, cap);
+  const rows = Math.max(1, Math.ceil(count / cols));
+  const fs = Math.min(5.5, 26 / rows, 20 / cols);
+  box.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  box.style.fontSize = `calc(var(--u) * ${fs.toFixed(2)})`;
+  box.style.gap = `calc(var(--u) * ${(fs * 0.12).toFixed(2)})`;
+  let h = '';
+  for (let i = 0; i < count; i++) h += `<span>${emoji}</span>`;
+  box.innerHTML = count === 0 ? '<span class="zero"></span>' : h;
+}
+
+function distractors(r, max) {
+  const cands = new Set();
+  [r - 1, r + 1, r - 2, r + 2, r - 10, r + 10].forEach(v => {
+    if (v >= 0 && v <= max && v !== r) cands.add(v);
+  });
+  const arr = [...cands];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr.slice(0, 2);
+}
+
+function newTask() {
+  locked = false;
+  const th = pick(THEMES);
+  const emoji = pick(th.e);
+  const plus = Math.random() < 0.5;
+  let a, b;
+  if (plus) {
+    const r = rand(2, levelMax);
+    a = rand(1, r - 1);
+    b = r - a;
+    correct = r;
+    opEl.textContent = '+';
+  } else {
+    a = rand(2, levelMax);
+    b = rand(1, a - 1);
+    correct = a - b;
+    opEl.textContent = '−';
+  }
+  renderGroup(ga, a, emoji);
+  renderGroup(gb, b, emoji);
+  const opts = [correct, ...distractors(correct, levelMax)];
+  for (let i = opts.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [opts[i], opts[j]] = [opts[j], opts[i]];
+  }
+  answersEl.innerHTML = '';
+  opts.forEach(v => {
+    const g = document.createElement('div');
+    g.className = 'group ans';
+    g.innerHTML = '<div class="num"></div><div class="items"></div>';
+    renderGroup(g, v, emoji);
+    g.addEventListener('pointerup', () => tap(g, v));
+    answersEl.appendChild(g);
+  });
+  say(`${numRu(a)} ${plus ? 'плюс' : 'минус'} ${numRu(b)}. Сколько будет?`);
+}
+
+function updateHint() {
+  hint.textContent = `Посчитай и выбери ответ · ⭐ ${score}/${GOAL}`;
+}
+
+function tap(g, v) {
+  if (locked) return;
+  if (v !== correct) {
+    buzz();
+    g.classList.remove('shake');
+    void g.offsetWidth;
+    g.classList.add('shake');
+    return;
+  }
+  locked = true;
+  pop();
+  ding();
+  score++;
+  updateHint();
+  g.classList.add('pulse');
+  say(`Правильно! ${numRu(correct)}`);
+  setTimeout(() => {
+    if (score % GOAL === 0) {
+      winSound();
+      confetti();
+      winBox.classList.add('show');
+    } else {
+      newTask();
+    }
+  }, 1300);
+}
+
+function confetti() {
+  const palette = ['#f2545b', '#3fa34d', '#f7c948', '#5aa9e6', '#ff8c42', '#b388eb'];
+  for (let i = 0; i < 90; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = palette[i % palette.length];
+    c.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+    c.style.animationDelay = Math.random() * 0.8 + 's';
+    c.style.transform = `rotate(${Math.random() * 360}deg)`;
+    document.getElementById('game').appendChild(c);
+    setTimeout(() => c.remove(), 5200);
+  }
+}
+
+document.getElementById('mute').addEventListener('click', e => {
+  muted = !muted;
+  e.currentTarget.textContent = muted ? '🔇' : '🔊';
+  if (muted && window.speechSynthesis) speechSynthesis.cancel();
+});
+
+document.getElementById('music').addEventListener('click', e => {
+  musicOn = !musicOn;
+  e.currentTarget.classList.toggle('off', !musicOn);
+});
+
+document.getElementById('again').addEventListener('click', () => {
+  winBox.classList.remove('show');
+  score = 0;
+  updateHint();
+  newTask();
+});
+
+document.querySelectorAll('#modes button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#modes button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    levelMax = +b.dataset.max;
+    winBox.classList.remove('show');
+    score = 0;
+    updateHint();
+    newTask();
+  });
+});
+
+updateHint();
+newTask();
+</script>
+</body>
+</html>
