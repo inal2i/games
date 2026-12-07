@@ -549,6 +549,8 @@ function respawnAI(ai) {
   ai.turn = 0;
   ai.wanderT = 0;
   ai.curSpeed = 8;
+  ai.state = 'flying';
+  ai.respawnT = 0;
   ai.fallY = FLY_Y;
   ai.group.visible = true;
   ai.group.rotation.set(0, ai.heading, 0);
