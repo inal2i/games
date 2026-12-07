@@ -7,19 +7,18 @@
 ```
 games/
 ├── index.html          # Главная страница-меню со списком всех игр
-├── games/              # Папка с играми
-│   ├── racer/          # Каждая игра — отдельная папка
-│   ├── jets/
-│   ├── dinner/
-│   ├── pazlozavr/
-│   ├── alphabet/
-│   ├── arifmetika/
-│   └── cat-jump/
+├── racer/              # Каждая игра — отдельная папка в корне репозитория
+├── jets/
+├── dinner/
+├── pazlozavr/
+├── alphabet/
+├── arifmetika/
+├── cat-jump/
 ├── skills/             # Скиллы проекта (скилл New Game для создания новых игр)
 └── README.md
 ```
 
-Каждая игра полностью самодостаточна: вся игра — это `index.html` в своей папке,
+Игра полностью самодостаточна: вся игра — это `index.html` в своей папке,
 без сборки и внешних зависимостей. Открыл страницу — играешь.
 
 ## Игра на сайте
@@ -33,12 +32,12 @@ games/
 
 ### Вручную
 
-1. Создай папку `games/<game_name>/` с игрой внутри (точка входа — `index.html`).
+1. Создай папку `<game_name>/` в корне репозитория с игрой внутри (точка входа — `index.html`).
 2. Добавь кнопку «Список игр» со ссылкой на меню: `href="../"` (или `location.href='../'`).
 3. Добавь карточку игры в `index.html` в блок `<nav class="menu">`:
 
 ```html
-<a class="card <game_name>" href="games/<game_name>/">
+<a class="card <game_name>" href="<game_name>/">
   <span class="icon">🎲</span>
   <span class="title">Название</span>
   <span class="desc">Краткое описание</span>
